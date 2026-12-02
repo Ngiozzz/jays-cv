@@ -13,7 +13,7 @@ import { standardDraftHours } from "@/modules/content/pricing";
 import { jobPostingSchema, jsonLd } from "@/modules/jobs/job-posting-schema";
 import { sharedTags } from "@/modules/jobs/job-tags";
 import { getJobBoard, getPublicJob, getPublishedJobSlugs, type PublicJob } from "@/modules/jobs/jobs.public";
-import { daysUntil, todayInNairobi } from "@/modules/jobs/jobs.rules";
+import { daysUntil } from "@/modules/jobs/jobs.rules";
 import { allTenantSlugs, getTenant } from "@/modules/tenants/tenants.service";
 import { siteContext } from "../../site-context";
 
@@ -34,9 +34,10 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[tenant]/jobs/[slug]">): Promise<Metadata> {
   const { tenant: tenantSlug, slug } = await params;
-  const { job } = await getPublicJob((await getTenant(tenantSlug)).id, slug);
+  // "today" comes from the cached lookup: reading the clock here would break building the page ahead
+  const { today, job } = await getPublicJob((await getTenant(tenantSlug)).id, slug);
   if (!job) return { title: "Job not found" };
-  const closed = job.deadline !== null && daysUntil(job.deadline, todayInNairobi()) < 0;
+  const closed = job.deadline !== null && daysUntil(job.deadline, today) < 0;
   return {
     title: `${job.title} at ${job.company}`,
     // A closed job's page stays for old links (it says the job has closed), but search engines drop it
