@@ -6740,7 +6740,13 @@ kbd {
   position: sticky;
   top: calc(var(--admin-top-h, 0px) + var(--inbox-bar-h, 0px));
   z-index: 6;
-  background: var(--primary-soft);
+  /* Solid: the soft gold alone is see-through, and the rows showed through it while scrolling */
+  background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--white);
+  box-shadow: 0 6px 12px -10px rgba(7, 20, 42, 0.35);
+}
+.inbox-bulk .inbox-progress {
+  flex: 1 0 100%;
+  margin: 0;
 }
 .inbox-check-all {
   display: inline-flex;
@@ -7228,4 +7234,31 @@ a.iflag {
 }
 .archive-note b {
   color: var(--ink);
+}
+
+/* Bulk post: the result of a publish or discard, where you are (above the keys card) */
+.inbox-toast {
+  bottom: 72px;
+  max-width: min(640px, calc(100vw - 32px));
+}
+.inbox-toast.is-error {
+  background: #b91c1c;
+}
+.inbox-toast.is-error svg {
+  color: #fff;
+}
+.toast-btn {
+  flex: none;
+  margin-left: 6px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.toast-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
 }

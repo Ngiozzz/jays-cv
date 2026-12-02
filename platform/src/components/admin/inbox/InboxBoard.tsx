@@ -125,6 +125,15 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   const [busy, setBusy] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  // The same message, for a few seconds at the bottom of the screen: the one at the top is often
+  // out of sight when you act from further down the list
+  const [toastGone, setToastGone] = useState<typeof notice>(null);
+  const toast = notice && notice !== toastGone ? notice : null;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setToastGone(notice), notice.tone === "ok" ? 6000 : 10000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const reading = useRef(new Set<string>());
   // The table: filters, sort, search and ticked rows
   const [source, setSource] = useState("");
@@ -478,6 +487,17 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
           {notice.text}
         </p>
       )}
+      {toast && (
+        <div className={toast.tone === "ok" ? "toast inbox-toast" : "toast inbox-toast is-error"} aria-hidden="true">
+          <Icon name={toast.tone === "ok" ? "check" : "info"} />
+          <span>{toast.text}</span>
+          {toast.tone === "ok" && toast.text.startsWith("Discarded") && lastDiscard.length > 0 && (
+            <button type="button" className="toast-btn" onClick={() => void undo()} disabled={busy}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
       <AskForTokens message={notice?.text} />
 
       <div className="inbox-bar" ref={barRef}>
@@ -538,7 +558,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
         </div>
 
         {pickable.length > 0 && (
-          <div className={pickedCards.length ? "inbox-bulk is-active" : "inbox-bulk"}>
+          <div className={pickedCards.length || bulk ? "inbox-bulk is-active" : "inbox-bulk"}>
             <label className="inbox-check-all">
               <input type="checkbox" checked={allPicked} onChange={(event) => pickAll(event.target.checked)} />
               {pickedCards.length ? `${pickedCards.length} selected` : `Select all ${pickable.length}`}
@@ -579,9 +599,18 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                 </button>
               </div>
             )}
+            {/* Inside the bar, so it stays in sight (and never under it) while the list scrolls */}
+            {bulk && (
+              <ProgressBar
+                className="ai-progress inbox-progress"
+                percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
+                label={`${bulk.verb} ${bulk.done} of ${bulk.total}…`}
+                ariaLabel="Jobs done"
+              />
+            )}
           </div>
         )}
-        {bulk && (
+        {bulk && !pickable.length && (
           <ProgressBar
             className="ai-progress inbox-progress"
             percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
