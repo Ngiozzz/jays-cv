@@ -13,6 +13,7 @@ const listFields = {
   status: true,
   deadline: true,
   postedAt: true,
+  keptOpenAt: true,
   companyRef: { select: { logoPath: true } },
 } as const;
 
@@ -97,6 +98,7 @@ const publicFields = {
   tags: true,
   deadline: true,
   postedAt: true,
+  keptOpenAt: true,
   apply: true,
   source: true,
   companyRef: { select: { logoPath: true } },

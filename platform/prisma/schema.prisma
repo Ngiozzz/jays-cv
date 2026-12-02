@@ -302,6 +302,8 @@ model Job {
   tags             String[]    @default([])
   salary           String?
   postedAt         DateTime    @default(now())
+  // "Open until filled" jobs close by themselves 30 days after posting; "Keep open" restarts that clock from here
+  keptOpenAt       DateTime?
   // null = open until filled
   deadline         DateTime?   @db.Date
   // How to apply; shape is validated by modules/jobs/jobs.schema.ts
@@ -486,6 +488,9 @@ model CvCheck {
   createdAt      DateTime      @default(now())
   paidAt         DateTime?
   doneAt         DateTime?
+  // AI readings tried after payment. If the AI is down the check waits (status PAID) and is tried again
+  tries          Int           @default(0)
+  triedAt        DateTime?
 
   payments Payment[]
 
@@ -1046,4 +1051,13 @@ model OrderAiResult {
   createdAt   DateTime    @default(now())
 
   @@index([tenantId, orderId, kind, createdAt])
+}
+
+// One row for the whole app (id "ai"): set when the AI account stops answering (bad key, no credit),
+// cleared by the next answer. Admin shows a banner and paid CV checks pause while it's set.
+model AiStatus {
+  id        String    @id @default("ai")
+  downSince DateTime?
+  reason    String    @default("")
+  checkedAt DateTime?
 }

@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { env } from "@/lib/env";
+import { aiDownStatus, claimProbe, markAiDown, markAiUp } from "./ai-status";
 import {
   cvCheckAnswerSchema,
   cvCheckPrompt,
@@ -67,21 +68,70 @@ import {
 export type AiUsage = { model: string; inputTokens: number; outputTokens: number };
 export type AiResult<T> = { data: T; usage: AiUsage | null };
 
-export class AiUnavailableError extends Error {}
+// "setup": the account needs the developer (key refused, no credit). "busy": try again shortly.
+// "answer": the AI answered but the answer couldn't be used.
+export type AiProblem = "setup" | "busy" | "answer";
+
+export class AiUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly problem: AiProblem = "answer",
+  ) {
+    super(message);
+  }
+}
+
+export const AI_SETUP_MESSAGE =
+  "The AI is switched off: its account needs attention (key or credit). Ask the developer to fix it.";
+const AI_BUSY_MESSAGE = "The AI is busy right now. Please try again in a few minutes.";
+
+// Why the API refused, in words for the admin banner; null when it's only busy or down for a moment
+export function setupProblem(status: number | undefined, message: string): string | null {
+  if (status === 401 || status === 403) return "the AI service doesn't accept its key";
+  if (status === 402 || (status === 400 && /credit balance/i.test(message))) return "the AI account is out of credit";
+  return null;
+}
 
 export const aiPretendMode = !env.ANTHROPIC_API_KEY;
 
 const client = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }) : null;
 
-// One request to Claude. If the API can't answer (busy, down, out of credit), the person sees a
-// plain "try again" instead of an error page; the details go to the server log.
+// One request to Claude. If the API can't answer, the person sees a plain message instead of an
+// error page, and the details go to the server log. A refused key or an empty account also marks the
+// AI as down (admin banner, CV checks pause) until the next answer.
 async function ask(client: Anthropic, params: Anthropic.Beta.MessageCreateParamsNonStreaming) {
+  let response: Anthropic.Beta.BetaMessage;
   try {
-    return await client.beta.messages.create(params);
+    response = await client.beta.messages.create(params);
   } catch (error) {
     if (!(error instanceof Anthropic.APIError)) throw error;
     console.error(`[ai] ${params.model}: API error ${error.status}`, error.message);
-    throw new AiUnavailableError("The AI isn't available right now. Please try again in a few minutes.");
+    const setup = setupProblem(error.status, error.message);
+    if (setup) {
+      await markAiDown(setup).catch((e) => console.error("[ai] couldn't record the AI as down", e));
+      throw new AiUnavailableError(AI_SETUP_MESSAGE, "setup");
+    }
+    throw new AiUnavailableError(AI_BUSY_MESSAGE, "busy");
+  }
+  await markAiUp().catch((e) => console.error("[ai] couldn't record the AI as back", e));
+  return response;
+}
+
+// Is the AI answering? Pretend mode always is. While it's marked down, one tiny request every few
+// minutes checks whether the developer has fixed it.
+export async function aiIsUp(): Promise<boolean> {
+  if (!client) return true;
+  if (!(await aiDownStatus())) return true;
+  if (!(await claimProbe())) return false;
+  try {
+    await ask(client, {
+      model: env.ANTHROPIC_CV_CHECK_MODEL,
+      max_tokens: 1,
+      messages: [{ role: "user", content: "Reply with OK." }],
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 

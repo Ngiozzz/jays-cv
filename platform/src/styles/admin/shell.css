@@ -2396,6 +2396,14 @@ td .cell-sub {
 .admin-table .deadline.closed {
   color: var(--muted);
 }
+.admin-table .deadline-note {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cell-actions .btn-sm {
+  white-space: nowrap;
+}
 .admin-table .runway {
   width: 88px;
   margin-top: 6px;

@@ -5,7 +5,7 @@ import { JobEditor } from "@/components/admin/jobs/JobEditor";
 import { PublishedNotice } from "@/components/admin/jobs/PublishedNotice";
 import { env } from "@/lib/env";
 import { aiPretendMode } from "@/modules/ai/claude";
-import { displayStatus, todayInNairobi } from "@/modules/jobs/jobs.rules";
+import { closingDay, displayStatus, todayInNairobi } from "@/modules/jobs/jobs.rules";
 import { getJob, toJobInput } from "@/modules/jobs/jobs.service";
 import { channelPost } from "@/modules/jobs/jobs.share";
 import { posterUrl } from "@/modules/jobs/poster.service";
@@ -26,7 +26,17 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
   const input = toJobInput(job);
   const [poster, companies] = await Promise.all([posterUrl(member.tenant.id, job.id), listCompanies(member)]);
   const today = todayInNairobi();
-  const status = displayStatus({ status: job.status, deadline: input.deadline }, today);
+  const status = displayStatus(
+    {
+      status: job.status,
+      deadline: closingDay(
+        input.deadline,
+        todayInNairobi(job.postedAt),
+        job.keptOpenAt ? todayInNairobi(job.keptOpenAt) : null,
+      ),
+    },
+    today,
+  );
   const links = { job: `${env.APP_URL}/jobs/${job.slug}`, services: `${env.APP_URL}/services` };
 
   return (

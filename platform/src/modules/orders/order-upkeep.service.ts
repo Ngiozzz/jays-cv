@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { fileStore } from "@/lib/storage";
 import { tenantDb } from "@/lib/tenant-db";
 import { findSettings } from "@/modules/content/content.repo";
-import { deleteOldCheckCvs } from "@/modules/cv-check/cv-check.service";
+import { deleteOldCheckCvs, finishWaitingChecks } from "@/modules/cv-check/cv-check.service";
 import { listTenantIds } from "@/modules/tenants/tenants.repo";
 import type { EventKind } from "./order-events";
 import { deleteOldTries } from "./tracking.repo";
@@ -183,9 +183,11 @@ export async function nightlyOrderUpkeep(now = new Date()) {
     const deleted = await deleteAbandonedOrders(tenant.id, settings.deleteAbandonedDays, now);
     const files = await deleteExpiredClientFiles(tenant.id, settings.retentionMonths, now);
     const checkCvs = await deleteOldCheckCvs(tenant.id, now);
+    // Paid CV checks that waited for the AI (it was down) get read now if it's back
+    const checksFinished = await finishWaitingChecks(tenant.id, now).catch(() => 0);
     // Limit records (wrong tracking tries, orders placed, M-Pesa prompts) matter for a day at most
     await deleteOldTries(tenant.id, new Date(now.getTime() - DAY));
-    results.push({ tenant: tenant.slug, deleted, files, checkCvs });
+    results.push({ tenant: tenant.slug, deleted, files, checkCvs, checksFinished });
   }
   return results;
 }

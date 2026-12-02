@@ -1,7 +1,7 @@
 "use server";
 
 import { requestIp } from "@/lib/request-ip";
-import { followCvCheck, pretendCheckPayment, startCvCheck } from "@/modules/cv-check/cv-check.service";
+import { cvChecksOpen, followCvCheck, pretendCheckPayment, startCvCheck } from "@/modules/cv-check/cv-check.service";
 import { PRETEND_OUTCOMES, type PretendOutcome } from "@/modules/payments/mpesa";
 import { getRequestTenant } from "@/modules/tenants/tenants.service";
 
@@ -16,6 +16,11 @@ export async function startCvCheckAction(form: FormData) {
     cv instanceof File ? cv : null,
     await requestIp(),
   );
+}
+
+// Asked when the check page opens, so nobody uploads a CV while checks are paused (the AI is down)
+export async function cvChecksOpenAction(): Promise<boolean> {
+  return cvChecksOpen((await getRequestTenant()).id);
 }
 
 export async function followCvCheckAction(checkId: string, paymentId: string) {

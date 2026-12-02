@@ -5,7 +5,14 @@ import { JobStatusPill } from "@/components/admin/jobs/JobStatusPill";
 import { NotAllowed } from "@/components/admin/NotAllowed";
 import { Icon } from "@/components/icons/Icon";
 import { JobLogo } from "@/components/jobs/JobLogo";
-import { deadlineLabel, jobRunway, postedLabel, todayInNairobi } from "@/modules/jobs/jobs.rules";
+import {
+  daysUntil,
+  deadlineLabel,
+  jobRunway,
+  OPEN_JOB_DAYS,
+  postedLabel,
+  todayInNairobi,
+} from "@/modules/jobs/jobs.rules";
 import { countByStatus, listJobs, type JobRow } from "@/modules/jobs/jobs.service";
 import { requireMember } from "@/modules/team/current-member";
 import { can } from "@/modules/team/permissions";
@@ -114,6 +121,9 @@ function JobTableRow({ job, today }: { job: JobRow; today: string }) {
   const deadline = deadlineLabel(job.deadline, today);
   // The job's runway: how much of the time between posting and the deadline has gone
   const runway = job.shownAs === "published" ? jobRunway(job.deadline, job.postedDay, today) : null;
+  // Open until filled: it closes by itself, and can be kept open once it's near the end (or closed)
+  const canKeepOpen =
+    job.openEnded && job.status === "PUBLISHED" && job.deadline !== null && daysUntil(job.deadline, today) <= 7;
   return (
     <tr>
       <td>
@@ -128,6 +138,14 @@ function JobTableRow({ job, today }: { job: JobRow; today: string }) {
       <td className="cell-muted col-cat">{job.category || "None"}</td>
       <td>
         <span className={`deadline ${deadline.tone}`}>{deadline.text}</span>
+        {job.openEnded && job.status === "PUBLISHED" && (
+          <small
+            className="deadline-note"
+            title={`Open until filled: it closes by itself ${OPEN_JOB_DAYS} days after posting`}
+          >
+            No deadline: closes by itself
+          </small>
+        )}
         {runway && (
           <span className={runway.open ? "runway open" : runway.soon ? "runway soon" : "runway"} aria-hidden="true">
             {!runway.open && <span style={{ width: `${runway.usedPct}%` }} />}
@@ -139,7 +157,7 @@ function JobTableRow({ job, today }: { job: JobRow; today: string }) {
       </td>
       <td className="cell-muted">{job.shownAs === "draft" ? "Not yet" : postedLabel(job.postedDay, today)}</td>
       <td>
-        <JobRowActions jobId={job.id} title={job.title} shownAs={job.shownAs} />
+        <JobRowActions jobId={job.id} title={job.title} shownAs={job.shownAs} canKeepOpen={canKeepOpen} />
       </td>
     </tr>
   );

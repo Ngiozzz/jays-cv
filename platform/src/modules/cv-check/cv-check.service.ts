@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { fileStore } from "@/lib/storage";
 import { tenantDb } from "@/lib/tenant-db";
-import { AiUnavailableError, checkCvAgainstJob } from "@/modules/ai/claude";
+import { aiIsUp, AiUnavailableError, checkCvAgainstJob } from "@/modules/ai/claude";
 import { aiStopped } from "@/modules/ai/tokens";
 import { getTokenBalance } from "@/modules/ai/tokens.service";
 import { recordUsage } from "@/modules/ai/tokens.repo";
@@ -42,6 +42,12 @@ const CHECK_LIMIT = { count: 5, minutes: 60 };
 const ACCOUNT = "CVCHECK";
 const SORRY =
   "Sorry, we couldn't read your CV this time. Message us on WhatsApp with your M-Pesa code and we'll sort it out.";
+export const CHECKS_PAUSED =
+  "CV checks are paused for a short while. Please try again later, or let a writer tailor your CV for you.";
+// A paid check whose reading failed waits and is tried again: at most this often, and (when the AI
+// answered but the answer couldn't be used) this many times before it's given up
+const RETRY_AFTER_MS = 60_000;
+const MAX_TRIES = 3;
 
 const extensionOf = (type: string) => (type === "application/pdf" ? "pdf" : type.split("/")[1]);
 
@@ -88,8 +94,7 @@ export async function startCvCheck(
   if (recent >= CHECK_LIMIT.count) return refuse("You've run several checks just now. Please try again in an hour.");
   const limited = await promptLimitRefusal(tenant.id, phone, ip, false);
   if (limited) return refuse(limited);
-  if (aiStopped(await getTokenBalance(tenant.id)))
-    return refuse("CV checks aren't available right now. Please try again later.");
+  if (!(await cvChecksOpen(tenant.id))) return refuse(CHECKS_PAUSED);
 
   const { cvCheckPrice } = await findSettings(tenant.id);
   const sent = await mpesa.sendPrompt({
@@ -150,12 +155,21 @@ export async function startCvCheck(
   }
 }
 
+// Can a check be paid for right now? Not while the AI is down or the business's AI tokens have run
+// out: nobody should pay for a check that can't be read.
+export async function cvChecksOpen(tenantId: string): Promise<boolean> {
+  if (aiStopped(await getTokenBalance(tenantId))) return false;
+  return aiIsUp();
+}
+
 // ---------- Following the payment, then the reading ----------
 
 export type CheckProgress =
   | { state: "waiting" }
   | { state: "failed"; message: string }
   | { state: "reading" }
+  // Paid, but the AI couldn't read it yet: it's tried again by itself
+  | { state: "queued" }
   | { state: "done" }
   | { state: "error"; message: string };
 
@@ -177,7 +191,7 @@ export async function followCvCheck(
   if (check.status === "DONE") return { state: "done" };
   if (check.status === "FAILED") return { state: "error", message: SORRY };
   if (check.status === "READING") return { state: "reading" };
-  if (check.status === "PAID") return readCv(tenant, checkId);
+  if (check.status === "PAID") return readCv(tenant.id, checkId);
 
   const payment = await tenantDb(tenant.id).payment.findFirst({
     where: { id: paymentId, cvCheckId: checkId },
@@ -193,7 +207,7 @@ export async function followCvCheck(
     }
     return { state: "waiting" };
   }
-  if (payment.status === "CONFIRMED") return readCv(tenant, checkId);
+  if (payment.status === "CONFIRMED") return readCv(tenant.id, checkId);
   const outcome = (payment.raw as { outcome?: keyof typeof PROMPT_RESULT } | null)?.outcome ?? "failed";
   return { state: "failed", message: PROMPT_RESULT[outcome] ?? PROMPT_RESULT.failed };
 }
@@ -222,20 +236,27 @@ export async function pretendCheckPayment(
 
 // Paid: the AI reads the CV once. The CV is then kept for 48 hours (deleted at once if it isn't a
 // CV). Only the request that moves the check from Paid to Reading runs it, so a check is never read
-// (or charged in tokens) twice.
-async function readCv(tenant: CurrentTenant, checkId: string): Promise<CheckProgress> {
-  const db = tenantDb(tenant.id);
+// (or charged in tokens) twice. If the AI can't read it, the check goes back to Paid with the CV kept
+// and is tried again later (by the page while it's open, the result page, or the nightly run): the
+// client has paid, so it waits rather than fails.
+async function readCv(tenantId: string, checkId: string, now = new Date()): Promise<CheckProgress> {
+  const db = tenantDb(tenantId);
+  const due = { OR: [{ triedAt: null }, { triedAt: { lte: new Date(now.getTime() - RETRY_AFTER_MS) } }] };
+  const waiting = await db.cvCheck.findFirst({ where: { id: checkId, status: "PAID", ...due }, select: { id: true } });
+  if (!waiting) return progressOf(tenantId, checkId);
+  if (!(await aiIsUp())) return { state: "queued" };
   const { count } = await db.cvCheck.updateMany({
-    where: { id: checkId, status: "PAID" },
-    data: { status: "READING" },
+    where: { id: checkId, status: "PAID", ...due },
+    data: { status: "READING", triedAt: now },
   });
-  if (count !== 1) return { state: "reading" };
+  if (count !== 1) return progressOf(tenantId, checkId);
   const check = await db.cvCheck.findFirstOrThrow({
     where: { id: checkId },
     select: {
       cvPath: true,
       cvType: true,
       jobLabel: true,
+      tries: true,
       job: {
         select: {
           title: true,
@@ -248,8 +269,8 @@ async function readCv(tenant: CurrentTenant, checkId: string): Promise<CheckProg
       },
     },
   });
+  if (!check.cvPath) return giveUp(tenantId, checkId, null, "The CV is no longer stored.");
   try {
-    if (!check.cvPath) throw new AiUnavailableError("The CV is no longer stored.");
     const bytes = await fileStore.get("order-files", check.cvPath);
     const job = check.job ?? {
       title: check.jobLabel,
@@ -263,7 +284,7 @@ async function readCv(tenant: CurrentTenant, checkId: string): Promise<CheckProg
       { base64: Buffer.from(bytes).toString("base64"), mediaType: check.cvType as CheckCvType },
       job,
     );
-    if (usage) await recordUsage(tenant.id, { feature: "CV check", memberId: null, ...usage });
+    if (usage) await recordUsage(tenantId, { feature: "CV check", memberId: null, ...usage });
     const { name, email, ...feedback } = data;
     await db.cvCheck.updateMany({
       where: { id: checkId },
@@ -279,17 +300,48 @@ async function readCv(tenant: CurrentTenant, checkId: string): Promise<CheckProg
     if (!feedback.isCv) await fileStore.remove("order-files", check.cvPath).catch(() => {});
     return { state: "done" };
   } catch (error) {
-    await db.cvCheck.updateMany({
-      where: { id: checkId },
-      data: {
-        status: "FAILED",
-        error: error instanceof Error ? error.message.slice(0, 300) : "Unknown error",
-        cvPath: null,
-      },
-    });
-    if (check.cvPath) await fileStore.remove("order-files", check.cvPath).catch(() => {});
-    return { state: "error", message: SORRY };
+    const message = error instanceof Error ? error.message.slice(0, 300) : "Unknown error";
+    // The AI being down or busy isn't the CV's fault: wait for it as long as it takes. An answer that
+    // couldn't be used counts as a try.
+    const counts = !(error instanceof AiUnavailableError) || error.problem === "answer";
+    const tries = check.tries + (counts ? 1 : 0);
+    if (tries >= MAX_TRIES) return giveUp(tenantId, checkId, check.cvPath, message);
+    await db.cvCheck.updateMany({ where: { id: checkId }, data: { status: "PAID", tries, error: message } });
+    return { state: "queued" };
   }
+}
+
+async function giveUp(tenantId: string, checkId: string, cvPath: string | null, error: string): Promise<CheckProgress> {
+  await tenantDb(tenantId).cvCheck.updateMany({
+    where: { id: checkId },
+    data: { status: "FAILED", error, cvPath: null },
+  });
+  if (cvPath) await fileStore.remove("order-files", cvPath).catch(() => {});
+  return { state: "error", message: SORRY };
+}
+
+async function progressOf(tenantId: string, checkId: string): Promise<CheckProgress> {
+  const check = await tenantDb(tenantId).cvCheck.findFirst({ where: { id: checkId }, select: { status: true } });
+  if (check?.status === "DONE") return { state: "done" };
+  if (check?.status === "FAILED") return { state: "error", message: SORRY };
+  if (check?.status === "PAID") return { state: "queued" };
+  return { state: "reading" };
+}
+
+// Nightly: paid checks still waiting for the AI are tried again, in case nobody has the page open
+export async function finishWaitingChecks(tenantId: string, now = new Date()): Promise<number> {
+  const waiting = await tenantDb(tenantId).cvCheck.findMany({
+    where: { status: "PAID" },
+    select: { id: true },
+    orderBy: { createdAt: "asc" },
+    take: 20,
+  });
+  let done = 0;
+  for (const check of waiting) {
+    if (!(await aiIsUp())) break;
+    if ((await readCv(tenantId, check.id, now)).state === "done") done++;
+  }
+  return done;
 }
 
 // ---------- The result page ----------

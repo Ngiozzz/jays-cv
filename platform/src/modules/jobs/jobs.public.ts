@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { fileStore } from "@/lib/storage";
 import { logoUrl } from "./companies.service";
 import * as repo from "./jobs.repo";
-import { daysUntil, todayInNairobi } from "./jobs.rules";
+import { closingDay, daysUntil, todayInNairobi } from "./jobs.rules";
 import { applySchema, type ApplyDetails } from "./jobs.schema";
 
 // The jobs board on the public website. Cached per business and refreshed whenever a job is saved
@@ -27,7 +27,11 @@ export type PublicJob = {
   responsibilities: string[];
   requirements: string[];
   tags: string[];
+  // The day it comes off the board: the employer's deadline, or the automatic one for a job open
+  // until filled (see closingDay), so every job shows how long is left
   deadline: string | null;
+  // No deadline from the employer
+  openEnded: boolean;
   postedDay: string;
   apply: ApplyDetails;
   source: string | null;
@@ -37,11 +41,25 @@ export type PublicJob = {
   logoUrl: string | null;
 };
 
-function toPublicJob({ files, deadline, postedAt, apply, companyRef, ...job }: repo.PublishedJobRow): PublicJob {
+function toPublicJob({
+  files,
+  deadline,
+  postedAt,
+  keptOpenAt,
+  apply,
+  companyRef,
+  ...job
+}: repo.PublishedJobRow): PublicJob {
+  const postedDay = todayInNairobi(postedAt);
   return {
     ...job,
-    deadline: deadline ? deadline.toISOString().slice(0, 10) : null,
-    postedDay: todayInNairobi(postedAt),
+    deadline: closingDay(
+      deadline ? deadline.toISOString().slice(0, 10) : null,
+      postedDay,
+      keptOpenAt ? todayInNairobi(keptOpenAt) : null,
+    ),
+    openEnded: !deadline,
+    postedDay,
     apply: applySchema.catch(applySchema.parse({})).parse(apply),
     posterUrl: fileUrl(files, "JOB_POSTER", "job-posters"),
     advertPdfUrl: fileUrl(files, "JOB_ADVERT", "job-adverts"),

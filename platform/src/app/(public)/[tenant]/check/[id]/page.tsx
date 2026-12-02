@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
+import { CheckQueued } from "@/components/cv-check/CheckQueued";
 import { Icon } from "@/components/icons/Icon";
 import { HowToApply } from "@/components/jobs/HowToApply";
 import { Breadcrumb } from "@/components/site/PageHero";
@@ -56,7 +57,7 @@ async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">[
           { label: "Your CV feedback" },
         ]}
       />
-      <FeedbackCard check={check} />
+      <FeedbackCard check={check} checkId={decodeURIComponent(id)} />
       {canApply && (
         <div className="check-apply">
           <div className="check-apply-head">
@@ -69,7 +70,11 @@ async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">[
               </p>
             </div>
           </div>
-          <HowToApply apply={job.apply} jobTitle={job.title} deadlineLine={applyDeadlineLine(job.deadline, today)} />
+          <HowToApply
+            apply={job.apply}
+            jobTitle={job.title}
+            deadlineLine={applyDeadlineLine(job.deadline, today, job.openEnded)}
+          />
         </div>
       )}
       {tailoring && check.status === "DONE" && (
@@ -93,8 +98,23 @@ async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">[
   );
 }
 
-function FeedbackCard({ check }: { check: LoadedCvCheck }) {
+function FeedbackCard({ check, checkId }: { check: LoadedCvCheck; checkId: string }) {
   const feedback = check.feedback;
+  // Paid, and waiting for the AI (it was down or busy): it finishes by itself
+  if (check.status === "PAID" || check.status === "READING")
+    return (
+      <div className="card check-card" role="status">
+        <CheckQueued checkId={checkId} />
+        <h1>Your feedback is on its way</h1>
+        <p>
+          Your payment came through. Our AI is taking a short break, so it hasn&apos;t read your CV yet. You don&apos;t
+          need to do or pay anything again: your feedback appears on this page by itself as soon as it&apos;s ready.
+        </p>
+        <Link className="btn btn-ghost" href={`/jobs/${check.jobSlug}`}>
+          Back to the job
+        </Link>
+      </div>
+    );
   if (check.status !== "DONE" || !feedback)
     return (
       <div className="card check-card">

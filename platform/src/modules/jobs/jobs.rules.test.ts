@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
+  applyDeadlineLine,
+  closingDay,
   companyInitials,
   daysUntil,
   deadlineLabel,
@@ -100,5 +103,32 @@ describe("jobRunway", () => {
   it("never draws an empty bar for a job posted today, and marks closed jobs", () => {
     expect(jobRunway("2026-11-12", today, today)).toMatchObject({ usedPct: 6 });
     expect(jobRunway("2026-10-10", "2026-10-01", today)).toMatchObject({ closed: true, soon: false });
+  });
+});
+
+describe("closingDay: jobs open until filled close by themselves", () => {
+  it("keeps the employer's deadline", () => {
+    expect(closingDay("2026-11-01", "2026-10-01")).toBe("2026-11-01");
+  });
+  it("closes 30 days after posting when there's no deadline", () => {
+    expect(closingDay(null, "2026-10-15")).toBe("2026-11-14");
+    expect(addDays("2026-12-20", 30)).toBe("2027-01-19");
+  });
+  it("counts from 'Keep open' when it's later than posting", () => {
+    expect(closingDay(null, "2026-10-01", "2026-10-25")).toBe("2026-11-24");
+    expect(closingDay(null, "2026-10-01", "2026-09-01")).toBe("2026-10-31");
+  });
+  it("a 48-day-old job with no deadline shows as expired", () => {
+    const deadline = closingDay(null, "2026-08-25");
+    expect(displayStatus({ status: "PUBLISHED", deadline }, today)).toBe("expired");
+  });
+});
+
+describe("applyDeadlineLine", () => {
+  it("says open until filled, with the day it comes off the board", () => {
+    expect(applyDeadlineLine("2026-10-20", today, true)).toBe(
+      "Open until filled. Apply early: it comes off the board on 20 Oct 2026 (8 days left).",
+    );
+    expect(applyDeadlineLine("2026-10-20", today)).toBe("Deadline: 20 Oct 2026 (8 days left)");
   });
 });

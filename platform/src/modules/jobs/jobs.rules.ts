@@ -14,6 +14,21 @@ export function daysUntil(deadline: string, today: string): number {
   return Math.round(dayNumber(deadline) - dayNumber(today));
 }
 
+export function addDays(isoDate: string, days: number): string {
+  return new Date((dayNumber(isoDate) + days) * DAY_MS).toISOString().slice(0, 10);
+}
+
+// "Open until filled" jobs don't stay up forever: they close by themselves this many days after they
+// were posted, or after the team last pressed "Keep open"
+export const OPEN_JOB_DAYS = 30;
+
+// The day a job comes off the website: its deadline, or for a job open until filled, its automatic one
+export function closingDay(deadline: string | null, postedDay: string, keptOpenDay: string | null = null): string {
+  if (deadline) return deadline;
+  const from = keptOpenDay && keptOpenDay > postedDay ? keptOpenDay : postedDay;
+  return addDays(from, OPEN_JOB_DAYS);
+}
+
 // A published job whose deadline has passed hides itself from the website: it shows as "expired"
 export function displayStatus(job: { status: string; deadline: string | null }, today: string): JobDisplayStatus {
   if (job.status === "DRAFT" || job.status === "ARCHIVED") return "draft";
@@ -96,11 +111,13 @@ export const daysLeftText = (deadline: string, today: string) => {
   return days === 1 ? "1 day left" : `${days} days left`;
 };
 
-// The line under "How to apply": "Deadline: 24 Oct 2026 (3 days left)"
-export function applyDeadlineLine(deadline: string | null, today: string): string {
-  return deadline
-    ? `Deadline: ${formatDay(deadline)} (${daysLeftText(deadline, today)})`
-    : "Open until filled. Apply early.";
+// The line under "How to apply": "Deadline: 24 Oct 2026 (3 days left)". For a job open until filled,
+// `deadline` is the day it comes off the board by itself.
+export function applyDeadlineLine(deadline: string | null, today: string, openEnded = false): string {
+  if (!deadline) return "Open until filled. Apply early.";
+  if (openEnded)
+    return `Open until filled. Apply early: it comes off the board on ${formatDay(deadline)} (${daysLeftText(deadline, today)}).`;
+  return `Deadline: ${formatDay(deadline)} (${daysLeftText(deadline, today)})`;
 }
 
 // The deadline "runway" drawn under a job: how much of the time from posting to the deadline has gone,

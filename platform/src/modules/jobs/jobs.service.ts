@@ -5,7 +5,7 @@ import { assertCan } from "@/modules/team/permissions";
 import * as repo from "./jobs.repo";
 import { companyIdFor, logoUrl } from "./companies.service";
 import { removePoster } from "./poster.service";
-import { displayStatus, slugify, todayInNairobi, uniqueSlug, type JobDisplayStatus } from "./jobs.rules";
+import { closingDay, displayStatus, slugify, todayInNairobi, uniqueSlug, type JobDisplayStatus } from "./jobs.rules";
 import {
   applySchema,
   jobDraftSchema,
@@ -24,9 +24,11 @@ export type SaveResult =
 
 const isoDay = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
-export type JobRow = Omit<repo.JobListRow, "deadline" | "postedAt" | "companyRef"> & {
+export type JobRow = Omit<repo.JobListRow, "deadline" | "postedAt" | "keptOpenAt" | "companyRef"> & {
   logoUrl: string | null;
+  // The day it comes off the website: the deadline, or the automatic one when it's open until filled
   deadline: string | null;
+  openEnded: boolean;
   postedDay: string;
   shownAs: JobDisplayStatus;
 };
@@ -35,11 +37,13 @@ export async function listJobs(member: CurrentMember): Promise<JobRow[]> {
   assertCan(member, "postJobs");
   const today = todayInNairobi();
   const rows = await repo.findJobsForList(member.tenant.id);
-  return rows.map(({ deadline, postedAt, companyRef, ...row }) => {
+  return rows.map(({ deadline, postedAt, keptOpenAt, companyRef, ...row }) => {
+    const postedDay = todayInNairobi(postedAt);
     const job = {
       ...row,
-      deadline: isoDay(deadline),
-      postedDay: todayInNairobi(postedAt),
+      deadline: closingDay(isoDay(deadline), postedDay, keptOpenAt ? todayInNairobi(keptOpenAt) : null),
+      openEnded: !deadline,
+      postedDay,
       logoUrl: logoUrl(companyRef?.logoPath ?? null),
     };
     return { ...job, shownAs: displayStatus(job, today) };
@@ -166,6 +170,18 @@ export async function setPublished(member: CurrentMember, id: string, publish: b
     status: publish ? "PUBLISHED" : "DRAFT",
     ...(firstPublish ? { postedAt: new Date() } : {}),
   });
+  return null;
+}
+
+// "Keep open": a job open until filled stays up another 30 days from today (and comes back if it had
+// closed by itself)
+export async function keepOpen(member: CurrentMember, id: string): Promise<string | null> {
+  assertCan(member, "postJobs");
+  const job = await repo.findJob(member.tenant.id, id);
+  if (!job) return "This job no longer exists.";
+  if (job.deadline) return "This job has a deadline. Change the deadline instead.";
+  if (job.status !== "PUBLISHED") return "Publish this job first.";
+  await repo.updateJob(member.tenant.id, id, { keptOpenAt: new Date() });
   return null;
 }
 

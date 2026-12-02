@@ -26,7 +26,7 @@ type Props = {
 export function JobDetail({ job, today, pageUrl, draftTime, cvHelpHref, check, tailor, reportHref }: Props) {
   const closes = deadlineLabel(job.deadline, today);
   const closed = closes.tone === "closed";
-  const deadlineLine = applyDeadlineLine(job.deadline, today);
+  const deadlineLine = applyDeadlineLine(job.deadline, today, job.openEnded);
   const shareText = `${job.title} at ${job.company}. Apply by ${job.deadline ? formatDay(job.deadline) : "soon"}: ${pageUrl}`;
   const shareHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
@@ -86,7 +86,7 @@ export function JobDetail({ job, today, pageUrl, draftTime, cvHelpHref, check, t
                 Deadline
               </dt>
               <dd className={closes.tone === "urgent" ? "soon" : undefined}>
-                {job.deadline ? formatDay(job.deadline) : "Open until filled"}
+                {job.deadline && !job.openEnded ? formatDay(job.deadline) : "Open until filled"}
                 <JobDeadline deadline={job.deadline} postedDay={job.postedDay} today={today} />
                 {job.deadline && <small>{daysLeftText(job.deadline, today)}</small>}
               </dd>

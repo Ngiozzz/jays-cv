@@ -4,7 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { jobsTag } from "@/modules/jobs/jobs.public";
 import { jobFormToInput } from "@/modules/jobs/jobs.schema";
-import { removeJob, saveJob, setPublished, type FieldErrors } from "@/modules/jobs/jobs.service";
+import { keepOpen, removeJob, saveJob, setPublished, type FieldErrors } from "@/modules/jobs/jobs.service";
 import { logoProblem } from "@/modules/jobs/companies";
 import { saveCompanyLogo } from "@/modules/jobs/companies.service";
 import { posterProblem } from "@/modules/jobs/poster";
@@ -57,6 +57,15 @@ export async function setPublishedAction(
 ): Promise<RowActionState> {
   const member = await requirePermission("postJobs");
   const problem = await setPublished(member, jobId, publish);
+  if (problem) return { error: problem };
+  updateTag(jobsTag(member.tenant.id));
+  refresh();
+  return null;
+}
+
+export async function keepOpenAction(jobId: string, _previous: RowActionState): Promise<RowActionState> {
+  const member = await requirePermission("postJobs");
+  const problem = await keepOpen(member, jobId);
   if (problem) return { error: problem };
   updateTag(jobsTag(member.tenant.id));
   refresh();
