@@ -9150,3 +9150,52 @@ a.iflag {
   font-weight: 400;
   color: var(--muted);
 }
+
+/* Bulk post: each part folds away (2026-12-02) */
+.fold-body {
+  padding: 20px;
+}
+.fold > .ai-reading,
+.ai-reading {
+  margin: 0 0 24px;
+}
+.bulk-tools.inbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.bulk-tools .inbox-filters {
+  flex: 1;
+  padding: 0;
+  border: 0;
+}
+.fold .inbox-table-panel {
+  margin: 0;
+}
+.fold .bulk-under {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.fold .bulk-empty {
+  padding-block: 32px;
+}
+.bulk-pub-list {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.bulk-post {
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.bulk-post .wa-screen {
+  border-radius: 0 0 12px 12px;
+}
+.fold .bulk-none {
+  padding: 20px;
+}

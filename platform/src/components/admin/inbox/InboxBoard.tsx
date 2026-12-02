@@ -29,6 +29,7 @@ import { byNewest, bySoonest, byText, CUSTOM, sortItems } from "@/components/sor
 import { KeyHints, KeysCard, useKeepInView, useListKeys, usePanelKeys } from "@/components/admin/keys/ListKeys";
 import { DISCARD_LABEL, InboxDetail } from "./InboxDetail";
 import type { ChosenLogo } from "./QuickForm";
+import { Foldable, unfold } from "@/components/admin/Foldable";
 import { IntakePanel } from "./IntakePanel";
 import { ReadingPanel } from "./ReadingPanel";
 
@@ -463,7 +464,10 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 
   const waiting = lists.todo.length;
   const step = waiting || lists.reading.length ? 2 : lists.approved.length ? 3 : 1;
-  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goTo = (id: string) => {
+    unfold(id.replace("bulk-", "bulk:"));
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const switchView = (next: View) => {
     setView(next);
     setSelectedId(null);
@@ -519,15 +523,31 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
         ))}
       </nav>
 
-      <IntakePanel
-        aiPretend={aiPretend}
-        sampleFiles={sampleFiles}
-        tokens={data.tokens}
-        onAdded={(count) => {
-          setNotice({ tone: "ok", text: `${count} poster${count > 1 ? "s" : ""} added. The AI is reading them now.` });
-          refresh();
-        }}
-      />
+      <Foldable
+        id="bulk-add"
+        storeKey="bulk:add"
+        head={
+          <>
+            <h2>Add posters</h2>
+            <span className="fold-sum">Drop, paste or choose today&apos;s posters</span>
+          </>
+        }
+      >
+        <div className="fold-body">
+          <IntakePanel
+            aiPretend={aiPretend}
+            sampleFiles={sampleFiles}
+            tokens={data.tokens}
+            onAdded={(count) => {
+              setNotice({
+                tone: "ok",
+                text: `${count} poster${count > 1 ? "s" : ""} added. The AI is reading them now.`,
+              });
+              refresh();
+            }}
+          />
+        </div>
+      </Foldable>
       <ReadingPanel
         cards={lists.reading}
         tokensPerPoster={data.tokens?.perPoster ?? null}
@@ -552,14 +572,23 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
       )}
       <AskForTokens message={notice?.text} />
 
-      <section id="bulk-check" className="bulk-section">
-        <div className="inbox-bar bulk-section-head" ref={barRef}>
-          <h2>
-            {view === "discarded" ? "Discarded this week" : "Check and publish"}{" "}
-            <small className="num">
-              {view === "discarded" ? lists.discarded.length : waiting ? `${waiting} waiting` : "nothing waiting"}
-            </small>
-          </h2>
+      <Foldable
+        id="bulk-check"
+        storeKey="bulk:check"
+        head={
+          <>
+            <h2>{view === "discarded" ? "Discarded this week" : "Check and publish"}</h2>
+            <span className="fold-sum num">
+              {view === "discarded"
+                ? `${lists.discarded.length} discarded`
+                : waiting
+                  ? `${waiting} waiting${lists.flagged.length ? ` · ${lists.flagged.length} need a look` : ""}`
+                  : "Nothing waiting"}
+            </span>
+          </>
+        }
+      >
+        <div className="inbox-bar bulk-tools" ref={barRef}>
           <div className="seg" role="group" aria-label="Show">
             <button type="button" aria-pressed={view === "todo"} onClick={() => switchView("todo")}>
               All <span className="num">{waiting}</span>
@@ -578,9 +607,6 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
               </button>
             )}
           </div>
-        </div>
-
-        <div className="panel inbox-table-panel">
           <div className="inbox-filters">
             <label className="inbox-search">
               <Icon name="search" size={16} />
@@ -619,7 +645,9 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             )}
             <SortMenu options={SORTS} value={sort} onChange={setSort} custom />
           </div>
+        </div>
 
+        <div className="inbox-table-panel">
           {pickable.length > 0 && (
             <div className={pickedCards.length || bulk ? "inbox-bulk is-active" : "inbox-bulk"}>
               <label className="inbox-check-all">
@@ -749,25 +777,27 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
           )}
           <KeyHints onShowAll={() => setKeysOpen(true)} />
         </div>
-      </section>
+      </Foldable>
 
       <KeysCard open={keysOpen} onClose={() => setKeysOpen(false)} />
 
-      <section id="bulk-share" className="bulk-section">
-        <div className="bulk-section-head">
-          <h2>
-            Published today{" "}
-            <small className="num">
-              {lists.approved.length} job{lists.approved.length === 1 ? "" : "s"}
-            </small>
-          </h2>
-          <Link className="btn btn-ghost btn-sm" href="/admin/jobs">
-            Open the Job board
-          </Link>
-        </div>
+      <Foldable
+        id="bulk-share"
+        storeKey="bulk:share"
+        head={
+          <>
+            <h2>Published today</h2>
+            <span className="fold-sum num">
+              {lists.approved.length
+                ? `${lists.approved.length} job${lists.approved.length === 1 ? "" : "s"} · today's channel post is ready to copy`
+                : "Nothing yet"}
+            </span>
+          </>
+        }
+      >
         {lists.approved.length ? (
-          <div className="bulk-share">
-            <div className="panel bulk-pub-list">
+          <div className="bulk-share fold-body">
+            <div className="bulk-pub-list">
               {lists.approved.map((card) => {
                 const job = jobOf(card);
                 return (
@@ -808,7 +838,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                 );
               })}
             </div>
-            <aside className="panel bulk-post">
+            <aside className="bulk-post">
               <div className="bulk-post-head">
                 <div>
                   <h3>Today&apos;s channel post</h3>
@@ -820,12 +850,18 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             </aside>
           </div>
         ) : (
-          <p className="panel bulk-none">
+          <p className="bulk-none">
             Nothing published yet today. Jobs you approve show here, with today&apos;s post for the WhatsApp channel
             ready to copy.
           </p>
         )}
-      </section>
+        <div className="bulk-under">
+          <span />
+          <Link className="link-btn" href="/admin/jobs">
+            Open the Job board
+          </Link>
+        </div>
+      </Foldable>
 
       {selected && (
         <JobPanel

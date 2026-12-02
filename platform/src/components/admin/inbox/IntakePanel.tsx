@@ -123,7 +123,7 @@ export function IntakePanel({ aiPretend, sampleFiles, tokens, onAdded }: Props) 
   };
 
   return (
-    <section className="bulk-add" id="bulk-add">
+    <section className="bulk-add">
       <label
         className={["bulk-drop", dragging && "is-over", uploading && "is-busy"].filter(Boolean).join(" ")}
         onDragOver={(event) => {
