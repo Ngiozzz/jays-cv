@@ -200,7 +200,8 @@ function JobCells({ job, today }: { job: JobRow; today: string }) {
   // Open until filled: it closes by itself, and can be kept open once it's near the end (or closed)
   const canKeepOpen =
     job.openEnded && job.status === "PUBLISHED" && job.deadline !== null && daysUntil(job.deadline, today) <= 7;
-  const meta = [job.company, job.location, job.category].filter(Boolean);
+  // "Not specified" (a poster without a place) says nothing here, so it's left out
+  const meta = [job.company, job.location, job.category].filter((part) => part && part !== "Not specified");
   return (
     <>
       <td>
