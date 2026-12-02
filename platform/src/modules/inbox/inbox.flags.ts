@@ -7,7 +7,8 @@ import type { ApplyMethod, JobInput } from "@/modules/jobs/jobs.schema";
 // server and live in the browser while the team corrects a poster.
 
 export type FlagLevel = "critical" | "warning" | "info";
-export type FlagKey = "scam" | "duplicate" | "no-deadline" | "expired" | "closes-soon" | "unsure" | "missing";
+export type FlagKey =
+  "scam" | "duplicate" | "no-deadline" | "expired" | "closes-soon" | "unsure" | "missing" | "unconfirmed";
 export type Flag = { key: FlagKey; level: FlagLevel; text: string; more: string };
 
 export const FIELD_LABEL: Record<ReadingField, string> = {
@@ -42,6 +43,8 @@ export type FlagContext = {
   // Jobs on the website, and other posters in the inbox that came in earlier
   liveJobs: { title: string; company: string; postedDay: string }[];
   earlierPosters: { title: string; company: string }[];
+  // A job found by a job source: whether the AI check has confirmed it's real and open (with proof)
+  found?: { confirmed: boolean };
 };
 
 // ---------- duplicates: same company and a similar title ----------
@@ -221,6 +224,14 @@ function deadlineFlag(job: JobInput, today: string): Flag | null {
 
 export function flagsFor(job: JobInput, context: FlagContext): Flag[] {
   const flags: Flag[] = [];
+  if (context.found && !context.found.confirmed) {
+    flags.push({
+      key: "unconfirmed",
+      level: "warning",
+      text: "Not confirmed yet",
+      more: "The AI check hasn't confirmed this is a real, open job yet. Run AI check on Jobs found.",
+    });
+  }
   const scam = scamFlag(context.rawText, job.salary, context.aiScam ?? null);
   if (scam) flags.push(scam);
 

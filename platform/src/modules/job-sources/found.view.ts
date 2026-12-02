@@ -12,6 +12,8 @@ import { assertCan } from "@/modules/team/permissions";
 // "Jobs found": every job the job sources have found lately, what became of it, and (for those
 // waiting to be checked) everything needed to review and publish it straight from the list
 
+export type Proof = { apply: string; deadline: string | null; posted: string | null };
+
 export type FoundStatus = "waiting" | "check" | "published" | "discarded";
 
 export type FoundJob = {
@@ -34,6 +36,8 @@ export type FoundJob = {
   // What the AI check thought ("job", "not-a-job", "closed", "internal", "unsure") and why
   aiCheck: string | null;
   aiCheckReason: string | null;
+  // Lines copied from the advert by the AI check that prove it's real and open
+  proof: Proof | null;
   foundAt: string;
   // The whole job as read, for the full view (null until read)
   job: JobInput | null;
@@ -72,6 +76,9 @@ export async function loadFoundJobs(member: CurrentMember): Promise<FoundJob[]> 
         duplicateOfSlug: true,
         aiCheck: true,
         aiCheckReason: true,
+        proofApply: true,
+        proofDeadline: true,
+        postedOn: true,
         advertPdfPath: true,
         rawText: true,
         unsure: true,
@@ -114,6 +121,7 @@ export async function loadFoundJobs(member: CurrentMember): Promise<FoundJob[]> 
             unsure: row.unsure,
             checked: row.checked,
             liveJobs,
+            found: { confirmed: row.aiCheck === "job" && Boolean(row.proofApply) },
             earlierPosters: titles
               .slice(0, Math.max(0, order.indexOf(row.id)))
               .filter((other): other is { title: string; company: string } => Boolean(other)),
@@ -142,6 +150,7 @@ export async function loadFoundJobs(member: CurrentMember): Promise<FoundJob[]> 
       duplicateOfSlug: row.duplicateOfSlug,
       aiCheck: row.aiCheck,
       aiCheckReason: row.aiCheckReason,
+      proof: row.proofApply ? { apply: row.proofApply, deadline: row.proofDeadline, posted: row.postedOn } : null,
       foundAt: row.createdAt.toISOString(),
       job: read ? job : null,
       flags,

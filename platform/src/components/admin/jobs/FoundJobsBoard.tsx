@@ -12,6 +12,7 @@ import { NEEDS_CONFIRMING } from "@/modules/inbox/inbox.flags";
 import type { FoundJob, FoundStatus } from "@/modules/job-sources/found.view";
 import { checkedLabel } from "@/modules/job-sources/labels";
 import { DISCARD_CHOICES, FoundJobPanel } from "./FoundJobPanel";
+import { FindProof } from "./FindProof";
 
 // Three at a time, like Bulk post: quick, without overloading the AI or the websites
 const READ_AT_ONCE = 3;
@@ -28,6 +29,7 @@ const DISCARD_LABEL: Record<string, string> = {
   "not-a-job": "not a job advert",
   scam: "scam",
   duplicate: "same job found twice",
+  unconfirmed: "couldn't confirm it's real and open",
   other: "other",
 };
 
@@ -478,6 +480,9 @@ export function FoundJobsBoard({
                           <strong className="found-unread">{job.title}</strong>
                         )}
                         {job.company && <small className="found-sub">{job.company}</small>}
+                        {job.status === "check" && job.proof && (
+                          <FindProof apply={job.proof.apply} deadline={null} posted={null} pageUrl={null} compact />
+                        )}
                         {!job.read && <small className="found-sub">Link words: read the page for the real title</small>}
                         {job.status === "check" && (
                           <span className="found-chips">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { HowToApply } from "@/components/jobs/HowToApply";
+import { FindProof } from "./FindProof";
 import { NEEDS_CONFIRMING } from "@/modules/inbox/inbox.flags";
 import type { FoundJob } from "@/modules/job-sources/found.view";
 import { deadlineLabel } from "@/modules/jobs/jobs.rules";
@@ -113,6 +114,14 @@ export function FoundJobPanel({ job, today, position, busy, onStep, onClose, onD
       </div>
 
       <div className="found-panel-body">
+        {job.proof && (
+          <FindProof
+            apply={job.proof.apply}
+            deadline={job.proof.deadline}
+            posted={job.proof.posted}
+            pageUrl={job.pageUrl}
+          />
+        )}
         {(warnings.length > 0 || job.aiCheckReason || job.readError) && (
           <div className="found-panel-flags">
             {job.readError && <p className="found-flag critical">{job.readError}</p>}

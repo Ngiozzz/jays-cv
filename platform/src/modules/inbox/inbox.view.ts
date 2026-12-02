@@ -26,6 +26,10 @@ export type InboxCard = {
   // The AI check's verdict on a found job, and why
   aiCheck: string | null;
   aiCheckReason: string | null;
+  // Lines copied from the advert by the AI check that prove it's real and open
+  proofApply: string | null;
+  proofDeadline: string | null;
+  postedOn: string | null;
   posterName: string;
   source: string;
   rawText: string;
@@ -81,6 +85,9 @@ export async function loadInbox(member: CurrentMember) {
       pdfUrl: row.advertPdfPath ? fileStore.publicUrl("job-adverts", row.advertPdfPath) : null,
       aiCheck: row.aiCheck,
       aiCheckReason: row.aiCheckReason,
+      proofApply: row.proofApply,
+      proofDeadline: row.proofDeadline,
+      postedOn: row.postedOn,
       posterName: row.posterName,
       source: row.source,
       rawText: row.rawText,

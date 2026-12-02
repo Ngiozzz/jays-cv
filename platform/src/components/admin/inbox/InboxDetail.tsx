@@ -12,6 +12,7 @@ import type { JobInput } from "@/modules/jobs/jobs.schema";
 import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
 import { JobCard } from "@/components/jobs/JobCard";
 import { companyKey } from "@/modules/jobs/companies";
+import { FindProof } from "@/components/admin/jobs/FindProof";
 import { QuickForm, type ChosenLogo } from "./QuickForm";
 
 export const DISCARD_LABEL: Record<string, string> = {
@@ -19,6 +20,7 @@ export const DISCARD_LABEL: Record<string, string> = {
   duplicate: "Duplicate",
   expired: "Deadline passed",
   "not-a-job": "Not a job advert",
+  unconfirmed: "Couldn't confirm it's a real, open job",
   other: "Other",
 };
 
@@ -323,6 +325,7 @@ function Original({ card, title }: { card: InboxCard; title?: string }) {
       {card.aiCheck && card.aiCheckReason && (
         <p className={card.aiCheck === "job" ? "d-ai-check ok" : "d-ai-check"}>AI check: {card.aiCheckReason}</p>
       )}
+      <FindProof apply={card.proofApply} deadline={card.proofDeadline} posted={card.postedOn} pageUrl={card.pageUrl} />
       <figcaption>
         <span>{card.pdfUrl ? card.posterName : "Check the details against the original"}</span>
         {card.pdfUrl && (

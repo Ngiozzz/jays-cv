@@ -951,6 +951,11 @@ model InboxItem {
   aiCheck         String?
   aiCheckReason   String?
   aiCheckedAt     DateTime?
+  // Proof copied word for word from the advert by the AI check: the how-to-apply line, the deadline
+  // line, and the day it was posted (YYYY-MM-DD). A found job without proof is set aside.
+  proofApply      String?
+  proofDeadline   String?
+  postedOn        String?
   jobSourceId     String?
   // Set aside as a sure duplicate of this live job (its slug), found after reading
   duplicateOfSlug String?

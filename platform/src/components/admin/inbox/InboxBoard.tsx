@@ -20,6 +20,7 @@ import type { InboxCard, InboxData } from "@/modules/inbox/inbox.view";
 import type { JobInput } from "@/modules/jobs/jobs.schema";
 import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
 import { formatDay } from "@/modules/jobs/jobs.rules";
+import { FindProof } from "@/components/admin/jobs/FindProof";
 import { DISCARD_LABEL, InboxDetail } from "./InboxDetail";
 import type { ChosenLogo } from "./QuickForm";
 import { IntakePanel } from "./IntakePanel";
@@ -138,6 +139,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
         unsure: card.unsure,
         checked: [...card.checked, ...(confirmed[card.id] ?? [])],
         liveJobs,
+        found: card.pageUrl ? { confirmed: card.aiCheck === "job" && Boolean(card.proofApply) } : undefined,
         earlierPosters: earlier
           .filter((other) => other.state === "check" && other.job)
           .map((other) => ({ title: jobOf(other)?.title ?? "", company: jobOf(other)?.company ?? "" })),
@@ -706,6 +708,9 @@ function InboxRow(props: {
             ))}
           {card.state === "discarded" && (
             <span className="iflag gone">{DISCARD_LABEL[card.discardReason ?? "other"]}</span>
+          )}
+          {card.state === "check" && (
+            <FindProof apply={card.proofApply} deadline={null} posted={null} pageUrl={null} compact />
           )}
           {card.aiCheckReason && card.state !== "approved" && (
             <span className={card.aiCheck === "job" ? "inbox-ai ok" : "inbox-ai"} title={card.aiCheckReason}>

@@ -7045,3 +7045,54 @@ a.iflag {
   width: 12px;
   height: 12px;
 }
+
+/* ---------- Proof that a found job is real and open (copied from the advert) ---------- */
+.find-proof {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid #bbe5cf;
+  border-left: 4px solid #15803d;
+  border-radius: 10px;
+  background: #f0faf4;
+  font-size: 0.86rem;
+}
+.find-proof-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: #065f46;
+}
+.find-proof-head a {
+  font-weight: 600;
+  color: #065f46;
+  text-decoration: underline;
+}
+.find-proof dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.find-proof dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.find-proof dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+.find-proof dd {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.find-proof-line {
+  display: block;
+  max-width: 46ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.78rem;
+  color: #065f46;
+}
