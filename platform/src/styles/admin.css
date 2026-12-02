@@ -9631,3 +9631,8 @@ a.iflag {
 .inbox-bulk.is-active .inbox-progress {
   color: #fff;
 }
+.sel-discard[open] > summary.sel-btn {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
