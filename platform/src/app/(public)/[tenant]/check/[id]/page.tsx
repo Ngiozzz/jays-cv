@@ -8,6 +8,7 @@ import { Breadcrumb } from "@/components/site/PageHero";
 import { formatKes } from "@/lib/money";
 import { getPriceList } from "@/modules/content/content.service";
 import { CHECK_CV_KEEP_HOURS, keptUntilText, matchBand } from "@/modules/cv-check/cv-check";
+import { aiDownStatus } from "@/modules/ai/ai-status";
 import { loadCvCheck, type LoadedCvCheck } from "@/modules/cv-check/cv-check.service";
 import { getPublicJob } from "@/modules/jobs/jobs.public";
 import { applyDeadlineLine, daysUntil } from "@/modules/jobs/jobs.rules";
@@ -31,7 +32,11 @@ export default function CvFeedbackPage({ params }: PageProps<"/[tenant]/check/[i
 async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">["params"] }) {
   const { tenant: slug, id } = await params;
   const tenant = await getTenant(slug);
-  const [check, prices] = await Promise.all([loadCvCheck(tenant, decodeURIComponent(id)), getPriceList(tenant.id)]);
+  const [check, prices, aiDown] = await Promise.all([
+    loadCvCheck(tenant, decodeURIComponent(id)),
+    getPriceList(tenant.id),
+    aiDownStatus().catch(() => null),
+  ]);
   if (!check)
     return (
       <div className="card check-card">
@@ -57,7 +62,7 @@ async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">[
           { label: "Your CV feedback" },
         ]}
       />
-      <FeedbackCard check={check} checkId={decodeURIComponent(id)} />
+      <FeedbackCard check={check} checkId={decodeURIComponent(id)} aiDown={Boolean(aiDown)} />
       {canApply && (
         <div className="check-apply">
           <div className="check-apply-head">
@@ -98,17 +103,19 @@ async function Feedback({ params }: { params: PageProps<"/[tenant]/check/[id]">[
   );
 }
 
-function FeedbackCard({ check, checkId }: { check: LoadedCvCheck; checkId: string }) {
+function FeedbackCard({ check, checkId, aiDown }: { check: LoadedCvCheck; checkId: string; aiDown: boolean }) {
   const feedback = check.feedback;
-  // Paid, and waiting for the AI (it was down or busy): it finishes by itself
+  // Paid, and not read yet: the AI is reading it now, or it's down and the check waits. Either way it
+  // finishes by itself.
   if (check.status === "PAID" || check.status === "READING")
     return (
       <div className="card check-card" role="status">
         <CheckQueued checkId={checkId} />
-        <h1>Your feedback is on its way</h1>
+        <h1>{aiDown ? "Your feedback is on its way" : "Reading your CV now"}</h1>
         <p>
-          Your payment came through. Our AI is taking a short break, so it hasn&apos;t read your CV yet. You don&apos;t
-          need to do or pay anything again: your feedback appears on this page by itself as soon as it&apos;s ready.
+          {aiDown
+            ? "Your payment came through. Our AI is taking a short break, so it hasn't read your CV yet. You don't need to do or pay anything again: your feedback appears on this page by itself as soon as it's ready."
+            : "Your payment came through and our AI is comparing your CV with this job. It takes about half a minute, and your feedback appears on this page by itself."}
         </p>
         <Link className="btn btn-ghost" href={`/jobs/${check.jobSlug}`}>
           Back to the job
