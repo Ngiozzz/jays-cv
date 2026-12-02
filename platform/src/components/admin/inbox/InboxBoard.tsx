@@ -678,6 +678,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 
       {selected && (
         <JobPanel
+          openId={selected.id}
           onClose={() => {
             // Back on the list, the highlight is on the job that was open
             const index = list.indexOf(selected);
@@ -877,11 +878,29 @@ function InboxRow(props: {
 }
 
 // One job, opened from the table: the full edit form with the poster or advert beside it
-function JobPanel({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+// openId: the job showing. Each new job (after publishing, discarding or ← →) starts at the top,
+// at its title, not where the last one was scrolled to.
+function JobPanel({ children, onClose, openId }: { children: React.ReactNode; onClose: () => void; openId: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
+  useEffect(() => {
+    // The panel, and the advert and details halves that scroll on their own, all go back to the top
+    for (const box of [
+      dialog.current,
+      body.current,
+      ...(body.current?.querySelectorAll(".sheet-source, .sheet-work") ?? []),
+    ])
+      if (box) box.scrollTop = 0;
+    // Keys keep working (the title box isn't focused, so A and D don't type into it)
+    const top = body.current?.querySelector<HTMLElement>(".sheet-bar");
+    if (top) {
+      top.tabIndex = -1;
+      top.focus({ preventScroll: true });
+    }
+  }, [openId]);
   return (
     <dialog ref={dialog} className="admin-dialog inbox-panel" onClose={onClose} aria-label="Job">
       <button
@@ -892,7 +911,9 @@ function JobPanel({ children, onClose }: { children: React.ReactNode; onClose: (
       >
         <Icon name="x" />
       </button>
-      <div className="inbox-panel-body">{children}</div>
+      <div className="inbox-panel-body" ref={body}>
+        {children}
+      </div>
     </dialog>
   );
 }

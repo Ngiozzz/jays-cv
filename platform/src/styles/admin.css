@@ -7386,3 +7386,8 @@ a.iflag {
     animation: none;
   }
 }
+
+/* Bulk post: focus lands here when the next job opens (keys keep working); no ring needed */
+.inbox-panel .sheet-bar:focus {
+  outline: none;
+}
