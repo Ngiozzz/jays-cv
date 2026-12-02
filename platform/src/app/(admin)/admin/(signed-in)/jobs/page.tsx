@@ -190,7 +190,7 @@ function JobCells({ job, today }: { job: JobRow; today: string }) {
       <td className="cell-muted col-cat">{job.category || "None"}</td>
       <td>
         <span className={`deadline ${deadline.tone}`}>{deadline.text}</span>
-        {job.openEnded && job.status === "PUBLISHED" && (
+        {job.openEnded && job.shownAs === "published" && (
           <small
             className="deadline-note"
             title={`Open until filled: it closes by itself ${OPEN_JOB_DAYS} days after posting`}
