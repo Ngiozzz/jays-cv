@@ -21,6 +21,7 @@ import type { JobInput } from "@/modules/jobs/jobs.schema";
 import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
 import { formatDay } from "@/modules/jobs/jobs.rules";
 import { FindProof } from "@/components/admin/jobs/FindProof";
+import { KeyHints, KeysCard, useKeepInView, useListKeys, usePanelKeys } from "@/components/admin/keys/ListKeys";
 import { DISCARD_LABEL, InboxDetail } from "./InboxDetail";
 import type { ChosenLogo } from "./QuickForm";
 import { IntakePanel } from "./IntakePanel";
@@ -45,7 +46,7 @@ const READ_AT_ONCE = 3;
 
 type Sort = "oldest" | "newest" | "closing" | "source";
 type AiFilter = "" | "job" | "unsure" | "none";
-const DISCARD_CHOICES = ["not-a-job", "expired", "duplicate", "scam", "other"] as const;
+const DISCARD_CHOICES = ["not-a-job", "expired", "duplicate", "scam", "unconfirmed", "other"] as const;
 
 type Props = {
   data: InboxData;
@@ -125,6 +126,11 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkReason, setBulkReason] = useState<string>("not-a-job");
   const [bulk, setBulk] = useState<{ done: number; total: number; verb: string } | null>(null);
+  // Keys: the highlighted row, the card of every key, and the last discard (U brings it back)
+  const [active, setActive] = useState(-1);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [lastDiscard, setLastDiscard] = useState<string[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const jobOf = useCallback((card: InboxCard) => edits[card.id] ?? withSource(card.job, card.source), [edits]);
   const flagsOf = useCallback(
@@ -294,7 +300,8 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     setBusy(false);
     setDiscardOpen(false);
     if (!result.ok) return setNotice({ tone: "error", text: result.error });
-    setNotice({ tone: "ok", text: `Discarded: ${DISCARD_LABEL[reason] ?? reason}.` });
+    setLastDiscard([card.id]);
+    setNotice({ tone: "ok", text: `Discarded: ${DISCARD_LABEL[reason] ?? reason}. Press U to undo.` });
     setSelectedId(nextAfter(card)?.id ?? null);
     refresh();
   };
@@ -338,15 +345,20 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     if (!chosen.length) return;
     setBulk({ done: 0, total: chosen.length, verb: "Discarding" });
     let discarded = 0;
+    const gone: string[] = [];
     for (const [index, card] of chosen.entries()) {
-      if ((await discardQuietly(card, bulkReason)).ok) discarded++;
+      if ((await discardQuietly(card, bulkReason)).ok) {
+        discarded++;
+        gone.push(card.id);
+      }
       setBulk({ done: index + 1, total: chosen.length, verb: "Discarding" });
     }
+    setLastDiscard(gone);
     setBulk(null);
     setPicked(new Set());
     setNotice({
       tone: "ok",
-      text: `Discarded ${discarded} job${discarded === 1 ? "" : "s"} (${DISCARD_LABEL[bulkReason] ?? bulkReason}). Restore any of them from the Discarded tab.`,
+      text: `Discarded ${discarded} job${discarded === 1 ? "" : "s"} (${DISCARD_LABEL[bulkReason] ?? bulkReason}). Press U to undo, or restore any of them from the Discarded tab.`,
     });
     refresh();
   };
@@ -355,22 +367,55 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     if (selected && (await approve(selected))) refresh();
   };
 
-  // ---------- keyboard: J/K next/previous, A approve, D discard ----------
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (!selected) return;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || event.metaKey || event.ctrlKey || busy) return;
-      const key = event.key.toLowerCase();
-      if (key === "j") go(1);
-      else if (key === "k") go(-1);
-      else if (key === "a" && selected?.state === "check") void onApproveSelected();
-      else if (key === "d" && selected?.state === "check") setDiscardOpen(true);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  // U: the last discard comes straight back
+  const undo = async () => {
+    const ids = lastDiscard;
+    if (!ids.length || busy) return;
+    setLastDiscard([]);
+    setBusy(true);
+    for (const id of ids) await restoreInboxItemAction(id);
+    setBusy(false);
+    setDecided((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
+    setNotice({ tone: "ok", text: `Brought back ${ids.length} job${ids.length === 1 ? "" : "s"}.` });
+    refresh();
+  };
+
+  // ---------- keyboard: the same keys as every list (see ListKeys) ----------
+  const openRow = (index: number, discarding = false) => {
+    const card = list[index];
+    if (!card) return;
+    setActive(index);
+    setSelectedId(card.id);
+    setDiscardOpen(discarding && card.state === "check");
+  };
+  useListKeys({
+    count: list.length,
+    active,
+    setActive,
+    enabled: !busy && !bulk,
+    onOpen: (index) => openRow(index),
+    onToggle: (index) => list[index]?.state === "check" && togglePick(list[index].id),
+    onDiscard: (index) => openRow(index, true),
+    onPublish: (index) => {
+      const card = list[index];
+      // Published from the list: stay on the list (approve would open the next job)
+      if (card?.state === "check")
+        void approve(card).then((done) => {
+          if (!done) return;
+          setSelectedId(null);
+          refresh();
+        });
+    },
+    onUndo: () => void undo(),
+    onSearch: () => searchRef.current?.focus(),
+    onHelp: () => setKeysOpen(true),
+  });
+  useKeepInView(active);
+  usePanelKeys({
+    enabled: Boolean(selected) && !busy,
+    onStep: go,
+    onDiscard: () => selected?.state === "check" && setDiscardOpen(true),
+    onPublish: () => selected?.state === "check" && void onApproveSelected(),
   });
 
   const digestJobs = lists.approved
@@ -440,6 +485,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             <Icon name="search" size={16} />
             <span className="sr-only">Search</span>
             <input
+              ref={searchRef}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -548,18 +594,16 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                 </tr>
               </thead>
               <tbody>
-                {list.map((card) => (
+                {list.map((card, index) => (
                   <InboxRow
                     key={card.id}
+                    active={index === active}
                     card={card}
                     job={jobOf(card)}
                     flags={flagsOf(card)}
                     picked={picked.has(card.id)}
                     onPick={() => togglePick(card.id)}
-                    onOpen={() => {
-                      setSelectedId(card.id);
-                      setDiscardOpen(false);
-                    }}
+                    onOpen={() => openRow(index)}
                     siteUrl={siteUrl}
                   />
                 ))}
@@ -576,8 +620,18 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
         )}
       </section>
 
+      <KeyHints onShowAll={() => setKeysOpen(true)} />
+      <KeysCard open={keysOpen} onClose={() => setKeysOpen(false)} />
+
       {selected && (
-        <JobPanel onClose={() => setSelectedId(null)}>
+        <JobPanel
+          onClose={() => {
+            // Back on the list, the highlight is on the job that was open
+            const index = list.indexOf(selected);
+            if (index >= 0) setActive(index);
+            setSelectedId(null);
+          }}
+        >
           <InboxDetail
             card={selected}
             job={jobOf(selected)}
@@ -618,8 +672,8 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             setDiscardOpen={setDiscardOpen}
           />
           <p className="kbd-help">
-            Shortcuts: <kbd>J</kbd>/<kbd>K</kbd> next / previous · <kbd>A</kbd> approve &amp; publish · <kbd>D</kbd>{" "}
-            discard · <kbd>Esc</kbd> back to the list
+            Keys: <kbd>←</kbd>/<kbd>→</kbd> previous / next · <kbd>D</kbd> discard · <kbd>Shift</kbd>+<kbd>P</kbd>{" "}
+            publish · <kbd>Esc</kbd> back to the list
           </p>
         </JobPanel>
       )}
@@ -641,6 +695,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 }
 
 function InboxRow(props: {
+  active: boolean;
   card: InboxCard;
   job: JobInput | null;
   flags: Flag[];
@@ -653,7 +708,10 @@ function InboxRow(props: {
   const warnings = flags.filter((flag) => flag.level !== "info");
   const reading = card.state === "reading";
   return (
-    <tr className={props.picked ? "is-picked" : undefined}>
+    <tr
+      data-key-row
+      className={[props.picked && "is-picked", props.active && "is-active"].filter(Boolean).join(" ") || undefined}
+    >
       <td className="inbox-col-pick">
         {card.state === "check" && (
           <input

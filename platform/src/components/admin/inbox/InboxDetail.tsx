@@ -13,16 +13,12 @@ import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
 import { JobCard } from "@/components/jobs/JobCard";
 import { companyKey } from "@/modules/jobs/companies";
 import { FindProof } from "@/components/admin/jobs/FindProof";
+import { DISCARD_ORDER, DiscardReasons } from "@/components/admin/keys/ListKeys";
 import { QuickForm, type ChosenLogo } from "./QuickForm";
 
-export const DISCARD_LABEL: Record<string, string> = {
-  scam: "Possible scam",
-  duplicate: "Duplicate",
-  expired: "Deadline passed",
-  "not-a-job": "Not a job advert",
-  unconfirmed: "Couldn't confirm it's a real, open job",
-  other: "Other",
-};
+export const DISCARD_LABEL: Record<string, string> = Object.fromEntries(
+  DISCARD_ORDER.map((choice) => [choice.key, choice.label]),
+);
 
 type Props = {
   card: InboxCard;
@@ -345,22 +341,8 @@ function Original({ card, title }: { card: InboxCard; title?: string }) {
 
 function DiscardChoice(props: { flags: Flag[]; busy: boolean; onCancel: () => void; onDiscard: (r: string) => void }) {
   const suggested = props.flags.find((flag) => flag.key in DISCARD_LABEL)?.key ?? "not-a-job";
-  const [reason, setReason] = useState<string>(suggested);
   return (
-    <fieldset className="reason-pick d-actions">
-      <legend>Why discard it?</legend>
-      {Object.entries(DISCARD_LABEL).map(([key, label]) => (
-        <label key={key}>
-          <input type="radio" name="reason" checked={reason === key} onChange={() => setReason(key)} /> {label}
-        </label>
-      ))}
-      <button type="button" className="btn btn-ghost" onClick={props.onCancel}>
-        Cancel
-      </button>
-      <button type="button" className="btn btn-danger" onClick={() => props.onDiscard(reason)} disabled={props.busy}>
-        Discard
-      </button>
-    </fieldset>
+    <DiscardReasons suggested={suggested} busy={props.busy} onCancel={props.onCancel} onDiscard={props.onDiscard} />
   );
 }
 

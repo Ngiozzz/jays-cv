@@ -4,18 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { HowToApply } from "@/components/jobs/HowToApply";
+import { DISCARD_ORDER, DiscardReasons, usePanelKeys } from "@/components/admin/keys/ListKeys";
 import { FindProof } from "./FindProof";
 import { NEEDS_CONFIRMING } from "@/modules/inbox/inbox.flags";
 import type { FoundJob } from "@/modules/job-sources/found.view";
 import { deadlineLabel } from "@/modules/jobs/jobs.rules";
 
-export const DISCARD_CHOICES = [
-  { value: "not-a-job", label: "Not a job advert" },
-  { value: "expired", label: "Deadline passed" },
-  { value: "duplicate", label: "Duplicate" },
-  { value: "scam", label: "Scam" },
-  { value: "other", label: "Other" },
-] as const;
+export const DISCARD_CHOICES = DISCARD_ORDER.map((choice) => ({ value: choice.key, label: choice.label }));
 
 type Props = {
   job: FoundJob;
@@ -25,12 +20,14 @@ type Props = {
   onStep: (step: 1 | -1) => void;
   onClose: () => void;
   onDecide: (decision: string) => void;
+  // Opened with D on the list: the reasons show straight away
+  startDiscard?: boolean;
 };
 
 // One found job in full, as it would be published, with publish / discard right there
-export function FoundJobPanel({ job, today, position, busy, onStep, onClose, onDecide }: Props) {
+export function FoundJobPanel({ job, today, position, busy, onStep, onClose, onDecide, startDiscard = false }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [reason, setReason] = useState<string>("not-a-job");
+  const [discarding, setDiscarding] = useState(startDiscard && job.status === "check");
   const [showPdf, setShowPdf] = useState(false);
   const details = job.job;
   const waiting = job.status === "check";
@@ -39,25 +36,19 @@ export function FoundJobPanel({ job, today, position, busy, onStep, onClose, onD
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
 
-  // ← → (or J / K) move through the list while the panel is open
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (event.key === "ArrowRight" || event.key.toLowerCase() === "j") onStep(1);
-      else if (event.key === "ArrowLeft" || event.key.toLowerCase() === "k") onStep(-1);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onStep]);
+  // ← → move through the list, D discard, Shift+P publish (Esc closes: the dialog does that)
+  usePanelKeys({
+    enabled: !busy,
+    onStep,
+    onDiscard: () => waiting && setDiscarding(true),
+    onPublish: () => waiting && details && publish(),
+  });
 
-  const publish = () => {
+  function publish() {
     const risky = job.flags.filter((flag) => NEEDS_CONFIRMING.includes(flag.key));
     if (risky.length && !window.confirm(`${risky.map((flag) => flag.more).join(" ")} Publish anyway?`)) return;
     onDecide("publish");
-  };
+  }
 
   const warnings = job.flags.filter((flag) => flag.level !== "info");
   const notes = job.flags.filter((flag) => flag.level === "info");
@@ -218,29 +209,26 @@ export function FoundJobPanel({ job, today, position, busy, onStep, onClose, onD
       <div className="found-panel-actions">
         {waiting ? (
           <>
-            <div className="found-discard">
-              <label className="sr-only" htmlFor="found-reason">
-                Why discard
-              </label>
-              <select id="found-reason" value={reason} onChange={(event) => setReason(event.target.value)}>
-                {DISCARD_CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn btn-ghost" onClick={() => onDecide(reason)} disabled={busy}>
+            {discarding ? (
+              <DiscardReasons
+                suggested={job.flags.find((flag) => DISCARD_ORDER.some((choice) => choice.key === flag.key))?.key}
+                busy={busy}
+                onCancel={() => setDiscarding(false)}
+                onDiscard={onDecide}
+              />
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={() => setDiscarding(true)} disabled={busy}>
                 <Icon name="trash" size={16} />
-                Discard
+                Discard <kbd>D</kbd>
               </button>
-            </div>
+            )}
             <Link className="btn btn-ghost" href={`/admin/inbox?item=${job.id}`}>
               <Icon name="edit" size={16} />
               Edit in Bulk post
             </Link>
             <button type="button" className="btn btn-primary" onClick={publish} disabled={busy || !details}>
               <Icon name="upload" size={16} />
-              {busy ? "Working…" : "Publish"}
+              {busy ? "Working…" : "Publish"} <kbd>Shift+P</kbd>
             </button>
           </>
         ) : (

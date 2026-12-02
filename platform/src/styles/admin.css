@@ -7096,3 +7096,106 @@ a.iflag {
   font-size: 0.78rem;
   color: #065f46;
 }
+
+/* ---------- Keyboard keys on lists (ListKeys) ---------- */
+/* The highlighted row: a strong gold bar on the left, so it's obvious where you are */
+.admin-table tr.is-active td {
+  background: var(--primary-soft);
+}
+.admin-table tr.is-active td:first-child {
+  box-shadow: inset 4px 0 0 var(--gold-text);
+}
+.key-hints {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 -4px 14px rgb(0 0 0 / 6%);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.key-hints kbd,
+.key-hints-show kbd,
+.keys-card kbd,
+.reason-keys kbd,
+.found-panel-actions kbd {
+  margin: 0 2px 0 0;
+  opacity: 1;
+  border-color: var(--line);
+  background: var(--bg-alt);
+  color: var(--ink);
+}
+.key-hints .link-btn {
+  font-size: 0.8rem;
+}
+.key-hints-hide {
+  margin-left: auto;
+}
+.key-hints-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.keys-card {
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px 22px;
+}
+.keys-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.keys-card-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.keys-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.keys-card dl > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.keys-card dd {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.reason-keys legend small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.reason-keys-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.found-panel-actions .reason-keys {
+  flex: 1 1 100%;
+  margin: 0 0 8px;
+}
+.found-panel-actions kbd {
+  font-size: 0.65rem;
+}

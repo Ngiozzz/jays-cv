@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { decideManyAction, readInboxItemAction } from "@/app/(admin)/admin/(signed-in)/inbox/actions";
+import {
+  decideManyAction,
+  readInboxItemAction,
+  restoreInboxItemAction,
+} from "@/app/(admin)/admin/(signed-in)/inbox/actions";
+import { KeyHints, KeysCard, LIST_KEYS, useKeepInView, useListKeys } from "@/components/admin/keys/ListKeys";
 import { checkFindsAction } from "@/app/(admin)/admin/(signed-in)/job-sources/actions";
 import { ProgressBar } from "@/components/ai/AiProgress";
 import { AskForTokens } from "@/components/admin/AskForTokens";
@@ -74,6 +79,11 @@ export function FoundJobsBoard({
   const [check, setCheck] = useState<{ done: number; total: number } | null>(null);
   // After the AI check: how many real jobs are left for a person, with the way to Bulk post
   const [checkedDone, setCheckedDone] = useState(false);
+  // Keys: the highlighted row, the card of every key, the last discard (U), D straight to the reasons
+  const [active, setActive] = useState(-1);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [lastDiscard, setLastDiscard] = useState<string[]>([]);
+  const [discardOnOpen, setDiscardOnOpen] = useState(false);
 
   const counts = useMemo(() => {
     const result: Record<Filter, number> = { all: jobs.length, waiting: 0, check: 0, published: 0, discarded: 0 };
@@ -159,10 +169,13 @@ export function FoundJobsBoard({
         for (const id of done) next.delete(id);
         return next;
       });
+      if (decision !== "publish" && done.length) setLastDiscard(done);
       const verb = decision === "publish" ? "Published" : "Discarded";
       setMessage(
         [
-          done.length ? `${verb} ${done.length} job${done.length === 1 ? "" : "s"}.` : "",
+          done.length
+            ? `${verb} ${done.length} job${done.length === 1 ? "" : "s"}.${decision === "publish" ? "" : " Press U to undo."}`
+            : "",
           failed.length
             ? `${failed.length} couldn't be ${decision === "publish" ? "published" : "discarded"}: ${failed
                 .map((fail) => `${fail.title} (${fail.error})`)
@@ -189,6 +202,36 @@ export function FoundJobsBoard({
     [shown, openIndex],
   );
   const waiting = jobs.filter((job) => job.status === "waiting");
+
+  // ---------- keyboard: the same keys as every list (see ListKeys) ----------
+  const openRow = (index: number, discarding = false) => {
+    const job = shown[index];
+    if (!job) return;
+    setActive(index);
+    setDiscardOnOpen(discarding);
+    setOpenId(job.id);
+  };
+  const undo = async () => {
+    const ids = lastDiscard;
+    if (!ids.length || deciding) return;
+    setLastDiscard([]);
+    for (const id of ids) await restoreInboxItemAction(id);
+    setMessage(`Brought back ${ids.length} job${ids.length === 1 ? "" : "s"}.`);
+    router.refresh();
+  };
+  useListKeys({
+    count: shown.length,
+    active,
+    setActive,
+    enabled: !deciding,
+    onOpen: (index) => openRow(index),
+    onToggle: (index) => shown[index]?.status === "check" && togglePick(shown[index].id),
+    onDiscard: (index) => shown[index]?.status === "check" && openRow(index, true),
+    onPublish: (index) => shown[index]?.status === "check" && void decide([shown[index].id], "publish"),
+    onUndo: () => void undo(),
+    onHelp: () => setKeysOpen(true),
+  });
+  useKeepInView(active);
 
   // Reads every waiting job with the AI, a few at a time, showing real progress
   const readAll = async () => {
@@ -457,10 +500,18 @@ export function FoundJobsBoard({
                 </tr>
               </thead>
               <tbody>
-                {shown.map((job) => {
+                {shown.map((job, index) => {
                   const warnings = job.flags.filter((flag) => flag.level !== "info");
                   return (
-                    <tr key={job.id} className={picked.has(job.id) ? "is-picked" : undefined}>
+                    <tr
+                      key={job.id}
+                      data-key-row
+                      className={
+                        [picked.has(job.id) && "is-picked", index === active && "is-active"]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
+                    >
                       <td className="found-col-pick">
                         {job.status === "check" && (
                           <input
@@ -561,19 +612,33 @@ export function FoundJobsBoard({
         )}
       </section>
 
+      <KeyHints onShowAll={() => setKeysOpen(true)} />
+      <KeysCard
+        open={keysOpen}
+        onClose={() => setKeysOpen(false)}
+        keys={LIST_KEYS.filter((item) => item.keys[0] !== "/")}
+      />
+
       {openJob && (
         <FoundJobPanel
           key={openJob.id}
+          startDiscard={discardOnOpen}
           job={openJob}
           today={today}
           position={{ index: openIndex, total: shown.length }}
           busy={Boolean(deciding)}
           onStep={step}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            // Back on the list, the highlight is on the job that was open
+            if (openIndex >= 0) setActive(openIndex);
+            setDiscardOnOpen(false);
+            setOpenId(null);
+          }}
           onDecide={async (decision) => {
             // After deciding, move on to the next job in the list (or close at the end)
             const next = shown[openIndex + 1] ?? shown[openIndex - 1] ?? null;
             const ok = await decide([openJob.id], decision);
+            setDiscardOnOpen(false);
             if (ok) setOpenId(next && next.id !== openJob.id ? next.id : null);
           }}
         />

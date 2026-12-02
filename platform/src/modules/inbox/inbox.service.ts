@@ -23,7 +23,7 @@ import { extraBannedSites } from "@/modules/job-sources/job-sources.repo";
 import * as repo from "./inbox.repo";
 
 export const MAX_POSTERS_PER_BATCH = 30;
-export const DISCARD_REASONS = ["scam", "duplicate", "expired", "not-a-job", "other"] as const;
+export const DISCARD_REASONS = ["scam", "duplicate", "expired", "not-a-job", "unconfirmed", "other"] as const;
 export type DiscardReason = (typeof DISCARD_REASONS)[number];
 
 type Result = { ok: true } | { ok: false; error: string };
