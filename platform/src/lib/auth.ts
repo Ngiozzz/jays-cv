@@ -23,9 +23,11 @@ export const auth = betterAuth({
           },
         }
       : {},
+  // An hour away and the session ends (IDLE_MINUTES in components/admin/idle.ts): a page load or the
+  // admin's keep-alive renews it once it's 5 minutes old, so only being away lets it run out
   session: {
-    expiresIn: 60 * 60 * 24 * 7,
-    updateAge: 60 * 60 * 24,
+    expiresIn: 60 * 60,
+    updateAge: 5 * 60,
   },
   databaseHooks: {
     user: {

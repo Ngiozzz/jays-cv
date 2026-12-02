@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons/Icon";
 import type { IconName } from "@/components/icons/IconSprite";
 import { TokensAccessProvider } from "./AskForTokens";
 import { Avatar } from "./Avatar";
+import { IdleSignOut } from "./IdleSignOut";
 import { SignOutButton } from "./SignOutButton";
 import { adminTrail, NAV_GROUPS, SUB_PAGES, type NavGroup } from "./admin-nav";
 
@@ -31,6 +32,7 @@ export function AdminFrame({ nav, user, canRequestTokens, children }: Props) {
 
   return (
     <div className="admin-shell">
+      <IdleSignOut />
       <aside className={sideOpen ? "admin-side open" : "admin-side"} id="admin-side" aria-label="Admin menu">
         <Link href="/admin" className="admin-brand" onClick={close}>
           <span className="logo-mark">J</span>

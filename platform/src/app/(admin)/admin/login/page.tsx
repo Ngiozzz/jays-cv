@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ForgetIdleClock } from "@/components/admin/ForgetIdleClock";
 import { GoogleSignInButton } from "@/components/admin/GoogleSignInButton";
 import { TestSignInButton } from "@/components/admin/TestSignInButton";
 import { Icon } from "@/components/icons/Icon";
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const ERRORS: Record<string, string> = {
   not_invited: "This Google account hasn't been invited. Ask the owner to invite your email address, then try again.",
   no_access: "Your access to this business is paused or has ended. Contact the owner if you think this is a mistake.",
+  idle: "You were signed out after an hour away, to keep orders and clients safe. Sign in again to carry on.",
 };
 const FALLBACK_ERROR = "Sign-in didn't work. Please try again.";
 
@@ -31,6 +33,7 @@ const SHEETS = [
 export default function LoginPage({ searchParams }: PageProps<"/admin/login">) {
   return (
     <div className="signin-page">
+      <ForgetIdleClock />
       <aside className="signin-brand">
         <Link href="/" className="signin-logo" aria-label="Jay CVS website">
           <span className="logo-mark">J</span>

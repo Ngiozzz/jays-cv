@@ -7199,3 +7199,12 @@ a.iflag {
 .found-panel-actions kbd {
   font-size: 0.65rem;
 }
+
+/* Signed out for being away: the countdown box (IdleSignOut) */
+.idle-dialog {
+  max-width: 440px;
+}
+.idle-count {
+  font-variant-numeric: tabular-nums;
+  color: #b91c1c;
+}
