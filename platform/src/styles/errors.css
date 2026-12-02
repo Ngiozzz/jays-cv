@@ -1,0 +1,53 @@
+/* Errors are hard to miss, on the website and in admin: a red box with a warning mark next to what
+   failed, and the field itself outlined in red. Loaded last, so it wins over the older one-line styles. */
+
+.field-error,
+.form-error,
+.ps-err,
+.row-error,
+.error-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f1b8b2;
+  border-left: 4px solid #b42318;
+  border-radius: 10px;
+  background: #fef3f2;
+  color: #912018;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+}
+.field-error::before,
+.form-error::before,
+.ps-err::before,
+.row-error::before,
+.error-box::before {
+  content: "!";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #b42318;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* The field that's wrong is outlined too */
+.cv-drop:has(+ .field-error),
+label:has(+ .field-error) .field,
+label:has(+ .field-error) > input:not([type="file"]),
+label:has(+ .field-error) > textarea,
+label:has(+ .field-error) > select,
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: #b42318 !important;
+  box-shadow: 0 0 0 1px #b42318 !important;
+}

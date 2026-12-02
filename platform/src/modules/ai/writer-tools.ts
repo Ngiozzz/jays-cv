@@ -252,3 +252,32 @@ export const PRETEND_FINAL_CHECK: FinalCheck = {
     { kind: "Contact details", where: "Header", fix: "Add the client's email address." },
   ],
 };
+
+// ---------- Showing an analysis ----------
+
+// Below this score the CV is far from the job: the writer should talk to the client before writing
+export const LOW_FIT_SCORE = 30;
+
+// "Target mismatch: the role needs …" → a bold headline ("Target mismatch") and the detail. Without
+// a short lead-in, a short first sentence becomes the headline; otherwise there's no headline.
+export function splitPoint(text: string): { head: string; rest: string } {
+  const point = text.trim();
+  const colon = point.indexOf(": ");
+  if (colon > 0 && colon <= 60) return { head: point.slice(0, colon), rest: point.slice(colon + 2) };
+  const stop = point.search(/[.!?](\s|$)/);
+  if (stop > 0 && stop <= 90 && stop < point.length - 1)
+    return { head: point.slice(0, stop + 1), rest: point.slice(stop + 2).trim() };
+  return { head: "", rest: point };
+}
+
+// The "Ask the client" questions as one WhatsApp message, numbered
+export function questionsMessage(clientName: string, questions: string[]): string {
+  const first = clientName.trim().split(/\s+/)[0] ?? "";
+  return [
+    `Hi${first ? ` ${first}` : ""}, before we start on your CV, a few quick questions:`,
+    "",
+    ...questions.map((question, i) => `${i + 1}. ${question}`),
+    "",
+    "Thank you!",
+  ].join("\n");
+}

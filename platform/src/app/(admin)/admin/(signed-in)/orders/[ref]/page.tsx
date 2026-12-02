@@ -176,6 +176,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[re
               clientCvName={order.files.fromClient.find((file) => file.label === "Current CV")?.name ?? null}
               latestDraftName={order.files.fromUs[0]?.name ?? null}
               aiPretend={aiPretendMode}
+              client={{ name: order.client.name, phone: order.you.works ? order.client.phone : null }}
             />
           )}
         </div>

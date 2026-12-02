@@ -5,6 +5,9 @@ import "@/styles/site/check.css";
 import "@/styles/site/pages.css";
 import "@/styles/site/content.css";
 import "@/styles/site/order.css";
+// Errors last: the same hard-to-miss error box everywhere
+import "@/styles/errors.css";
+import { AlertInView } from "@/components/AlertInView";
 import { IconSprite } from "@/components/icons/IconSprite";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";
 import { PageEffects } from "@/components/site/PageEffects";
@@ -43,6 +46,7 @@ export default async function PublicLayout({ children, params }: LayoutProps<"/[
       <WhatsAppFloat href={whatsappLink(settings.whatsapp, "Hi Jay CVS")} />
       <IconSprite />
       <PageEffects />
+      <AlertInView />
     </>
   );
 }

@@ -1,13 +1,25 @@
 "use client";
 
 import { AskForTokens } from "@/components/admin/AskForTokens";
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { runWriterToolAction } from "@/app/(admin)/admin/(signed-in)/orders/actions";
 import { AiProgress } from "@/components/ai/AiProgress";
 import { CopyButton } from "@/components/CopyButton";
 import { Icon } from "@/components/icons/Icon";
-import type { CvAnalysis, FinalCheck, SummaryDraft, WriterTool } from "@/modules/ai/writer-tools";
+import { whatsappLink } from "@/modules/content/contact";
+import {
+  LOW_FIT_SCORE,
+  questionsMessage,
+  splitPoint,
+  type CvAnalysis,
+  type FinalCheck,
+  type SummaryDraft,
+  type WriterTool,
+} from "@/modules/ai/writer-tools";
 import type { AiHelperResult } from "@/modules/orders/ai-helper.service";
+
+// The client, for sending them the questions (phone only when this member may see it)
+type Client = { name: string; phone: string | null };
 
 type Props = {
   orderId: string;
@@ -15,6 +27,7 @@ type Props = {
   clientCvName: string | null;
   latestDraftName: string | null;
   aiPretend: boolean;
+  client: Client;
 };
 
 const ACCEPT = ".pdf,.docx,.jpg,.jpeg,.png,.webp";
@@ -33,7 +46,7 @@ const STEPS: Record<WriterTool, string[]> = {
 
 // The writer's AI helper: three tools that read a CV and help, never write it. Each keeps its last
 // result, so the writer (or Jay) can come back to it without paying again.
-export function AiHelper({ orderId, results, clientCvName, latestDraftName, aiPretend }: Props) {
+export function AiHelper({ orderId, results, clientCvName, latestDraftName, aiPretend, client }: Props) {
   const latest = (tool: WriterTool) => results.find((result) => result.tool === tool) ?? null;
   return (
     <section className="panel ai-helper">
@@ -59,7 +72,9 @@ export function AiHelper({ orderId, results, clientCvName, latestDraftName, aiPr
           }
           needsFile={!clientCvName}
           initial={latest("analysis")}
-          render={(data) => <Analysis data={data as CvAnalysis} />}
+          render={(data, at) => (
+            <Analysis data={data as CvAnalysis} ticksKey={`ai-ticks:${orderId}:${at}`} client={client} />
+          )}
         />
         <Tool
           orderId={orderId}
@@ -100,7 +115,8 @@ type ToolProps = {
   reads: string;
   needsFile: boolean;
   initial: AiHelperResult | null;
-  render: (data: unknown) => React.ReactNode;
+  // `at`: when the result was made, so each result keeps its own ticks
+  render: (data: unknown, at: string) => React.ReactNode;
 };
 
 function Tool({ orderId, tool, title, what, reads, needsFile, initial, render }: ToolProps) {
@@ -159,7 +175,7 @@ function Tool({ orderId, tool, title, what, reads, needsFile, initial, render }:
       )}
       {result && (
         <div className="ai-tool-result">
-          {render(result.data)}
+          {render(result.data, String(result.at))}
           <small className="ai-tool-meta">
             {result.by} ·{" "}
             {new Date(result.at).toLocaleString("en-GB", {
@@ -189,30 +205,182 @@ function List({ title, items, tone }: { title: string; items: string[]; tone?: "
   );
 }
 
-function Analysis({ data }: { data: CvAnalysis }) {
-  const tone = data.score >= 70 ? "good" : data.score >= 45 ? "fair" : "low";
+// Which "Fix first" points the writer has ticked off, kept in this browser per result
+const TICKS_EVENT = "ai-ticks";
+const subscribeTicks = (changed: () => void) => {
+  window.addEventListener("storage", changed);
+  window.addEventListener(TICKS_EVENT, changed);
+  return () => {
+    window.removeEventListener("storage", changed);
+    window.removeEventListener(TICKS_EVENT, changed);
+  };
+};
+const parseTicks = (raw: string): number[] => {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter((n): n is number => typeof n === "number") : [];
+  } catch {
+    return [];
+  }
+};
+
+function useTicks(key: string) {
+  const raw = useSyncExternalStore(
+    subscribeTicks,
+    () => localStorage.getItem(key) ?? "[]",
+    () => "[]",
+  );
+  const ticked = useMemo(() => parseTicks(raw), [raw]);
+  const toggle = (i: number) => {
+    const next = ticked.includes(i) ? ticked.filter((n) => n !== i) : [...ticked, i];
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+    window.dispatchEvent(new Event(TICKS_EVENT));
+  };
+  return { ticked, toggle };
+}
+
+// A point: its headline in bold, the detail folded to two lines when it's long
+function Point({ text }: { text: string }) {
+  const { head, rest } = splitPoint(text);
+  const [open, setOpen] = useState(false);
+  const long = rest.length > 160;
   return (
-    <>
-      <p className="ai-verdict">
-        <span className={`ai-score ${tone}`}>{data.score}/100</span>
-        {data.verdict}
-      </p>
-      <div className="ai-lists">
-        <List title="Fix first" items={data.fixFirst} tone="bad" />
-        <List title="Worth keeping" items={data.strengths} tone="good" />
-        <List title="Ask the client" items={data.askClient} tone="ask" />
+    <div className="ai-point-text">
+      {head && <strong>{head}</strong>}
+      {rest && <p className={long && !open ? "clamp" : undefined}>{rest}</p>}
+      {long && (
+        <button type="button" className="text-btn" onClick={() => setOpen(!open)}>
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Points({
+  title,
+  items,
+  tone,
+  ticks,
+  actions,
+  id,
+}: {
+  title: string;
+  items: string[];
+  tone: "good" | "bad" | "ask";
+  ticks?: { ticked: number[]; toggle: (i: number) => void };
+  actions?: React.ReactNode;
+  id?: string;
+}) {
+  if (!items.length) return null;
+  const done = ticks ? ticks.ticked.filter((i) => i < items.length).length : 0;
+  return (
+    <section className={`ai-points ${tone}`} id={id}>
+      <div className="ai-points-head">
+        <h4>
+          {title} <span className="count">{ticks ? `${done} of ${items.length} done` : items.length}</span>
+        </h4>
+        {actions && <div className="ai-points-actions">{actions}</div>}
       </div>
-      {data.keywords.length > 0 && (
-        <div className="ai-keywords">
-          <h4>Keywords to work in</h4>
-          {data.keywords.map((keyword) => (
-            <span key={keyword} className="tag">
-              {keyword}
-            </span>
-          ))}
+      <ol>
+        {items.map((item, i) => (
+          <li key={i} className={ticks?.ticked.includes(i) ? "done" : undefined}>
+            {ticks ? (
+              <label className="ai-tick">
+                <input type="checkbox" checked={ticks.ticked.includes(i)} onChange={() => ticks.toggle(i)} />
+                <span className="num">{i + 1}</span>
+              </label>
+            ) : (
+              <span className="num">{i + 1}</span>
+            )}
+            <Point text={item} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// The analysis, in the order the writer works: fix, ask, keep, keywords. Folds away to one line.
+function Analysis({ data, ticksKey, client }: { data: CvAnalysis; ticksKey: string; client: Client }) {
+  const tone = data.score >= 70 ? "good" : data.score >= 45 ? "fair" : "low";
+  const ticks = useTicks(ticksKey);
+  const message = questionsMessage(client.name, data.askClient);
+  const counts = [
+    data.fixFirst.length && `${data.fixFirst.length} to fix`,
+    data.askClient.length && `${data.askClient.length} to ask`,
+    data.strengths.length && `${data.strengths.length} worth keeping`,
+  ].filter(Boolean);
+  return (
+    <details className="ai-analysis" open>
+      <summary>
+        <span className={`ai-score ${tone}`}>{data.score}/100</span>
+        <span className="ai-summary-line">{counts.join(" · ")}</span>
+        <span className="ai-fold" aria-hidden="true" />
+      </summary>
+      <p className="ai-verdict-text">{data.verdict}</p>
+      {data.score < LOW_FIT_SCORE && (
+        <div className="ai-mismatch" role="note">
+          <Icon name="alert" />
+          <div>
+            <strong>This CV is far from this job ({data.score}/100).</strong> Talk to the client before you start
+            writing: agree the target job, or a more realistic one. A rewrite can&apos;t add experience they don&apos;t
+            have.
+            {data.askClient.length > 0 && (
+              <>
+                {" "}
+                <a className="text-link" href="#ai-ask">
+                  See the questions to ask
+                </a>
+              </>
+            )}
+          </div>
         </div>
       )}
-    </>
+      <Points title="Fix first" tone="bad" items={data.fixFirst} ticks={ticks} />
+      <Points
+        id="ai-ask"
+        title="Ask the client"
+        tone="ask"
+        items={data.askClient}
+        actions={
+          <>
+            <CopyButton text={message} label="Copy questions" className="btn btn-ghost btn-sm" />
+            {client.phone && (
+              <a
+                className="btn btn-ghost btn-sm"
+                href={whatsappLink(client.phone, message)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="whatsapp" size={16} />
+                Send on WhatsApp
+              </a>
+            )}
+          </>
+        }
+      />
+      <Points title="Worth keeping" tone="good" items={data.strengths} />
+      {data.keywords.length > 0 && (
+        <section className="ai-points keys">
+          <div className="ai-points-head">
+            <h4>
+              Keywords to work in <span className="count">{data.keywords.length}</span>
+            </h4>
+            <div className="ai-points-actions">
+              <CopyButton text={data.keywords.join(", ")} label="Copy all" className="btn btn-ghost btn-sm" />
+            </div>
+          </div>
+          <div className="ai-keywords">
+            {data.keywords.map((keyword) => (
+              <CopyButton key={keyword} text={keyword} label={keyword} className="tag tag-copy" />
+            ))}
+          </div>
+        </section>
+      )}
+    </details>
   );
 }
 

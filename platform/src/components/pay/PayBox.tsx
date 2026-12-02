@@ -288,37 +288,46 @@ function PaybillPay({ info }: { info: PayInfo }) {
   return (
     <>
       <ol className="mp-steps">
+        {/* Each step's text is one block: the step is a grid of number + text */}
         <li>
-          On your phone: <b>M-PESA</b> › <b>Lipa na M-PESA</b> › <b>Pay Bill</b>
+          <span>
+            On your phone: <b>M-PESA</b> › <b>Lipa na M-PESA</b> › <b>Pay Bill</b>
+          </span>
         </li>
         <li>
-          Business number: <b className="mp-copy">{info.paybill}</b>{" "}
-          <button type="button" className="mp-c" onClick={() => copy("paybill", info.paybill)}>
-            {copied === "paybill" ? "Copied" : "Copy"}
-          </button>
+          <span>
+            Business number: <b className="mp-copy">{info.paybill}</b>{" "}
+            <button type="button" className="mp-c" onClick={() => copy("paybill", info.paybill)}>
+              {copied === "paybill" ? "Copied" : "Copy"}
+            </button>
+          </span>
         </li>
         <li>
-          Account number:{" "}
-          {account ? (
-            <>
-              <b className="mp-copy">{account}</b>{" "}
-              <button type="button" className="mp-c" onClick={() => copy("account", account)}>
-                {copied === "account" ? "Copied" : "Copy"}
-              </button>
-            </>
-          ) : (
-            <>
-              <b className="mp-copy" aria-hidden="true">
-                ••••
-              </b>{" "}
-              <button type="button" className="mp-c" disabled={busy} onClick={reveal}>
-                Show account number
-              </button>
-            </>
-          )}
+          <span>
+            Account number:{" "}
+            {account ? (
+              <>
+                <b className="mp-copy">{account}</b>{" "}
+                <button type="button" className="mp-c" onClick={() => copy("account", account)}>
+                  {copied === "account" ? "Copied" : "Copy"}
+                </button>
+              </>
+            ) : (
+              <>
+                <b className="mp-copy" aria-hidden="true">
+                  ••••
+                </b>{" "}
+                <button type="button" className="mp-c" disabled={busy} onClick={reveal}>
+                  Show account number
+                </button>
+              </>
+            )}
+          </span>
         </li>
         <li>
-          Amount: <b>{kes(info.amountDue)}</b>, then enter your PIN
+          <span>
+            Amount: <b>{kes(info.amountDue)}</b>, then enter your PIN
+          </span>
         </li>
       </ol>
       {error && (
