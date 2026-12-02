@@ -118,6 +118,41 @@
   .t-state.ok .dot { background: var(--good); }
   .t-acts { display: inline-flex; align-items: center; gap: 12px; }
   .layout button { padding: 0 10px; }
+  /* A company opened: its jobs, in a panel on the right */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(28, 27, 25, 0.18); animation: fade 0.2s var(--ease); }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { position: fixed; top: 0; right: 0; bottom: 0; z-index: 31; display: flex; flex-direction: column; width: min(520px, 100vw); background: var(--card); box-shadow: -1px 0 0 var(--line); transform: translateX(100%); visibility: hidden; transition: transform 0.28s var(--ease), visibility 0s 0.28s; }
+  .sheet.open { transform: none; visibility: visible; box-shadow: -1px 0 0 var(--line), -16px 0 40px rgba(28, 27, 25, 0.12); transition: transform 0.28s var(--ease); }
+  .sh-head { display: flex; align-items: center; gap: 16px; padding: 24px 24px 12px; }
+  .sh-logo { position: relative; display: grid; place-items: center; flex: none; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; cursor: pointer; }
+  .sh-logo.none { border: 1.5px dashed var(--line-strong); background: var(--bg); font-weight: 600; color: var(--text-2); }
+  .sh-logo.none:hover, .sh-logo.is-over { border-color: var(--gold); background: #fffdf8; }
+  .sh-logo.has { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .sh-logo img { max-width: 80%; max-height: 80%; object-fit: contain; animation: pop 0.4s var(--ease); }
+  .sh-logo .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.85); }
+  .sh-titles { flex: 1; min-width: 0; }
+  .sh-titles h2 { margin: 0; font: 500 22px/1.25 var(--serif); }
+  .sh-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
+  .icon-x { display: grid; place-items: center; align-self: flex-start; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+  .icon-x:hover { background: var(--bg-alt); }
+  .sh-logo-line { display: flex; align-items: center; gap: 12px; padding: 0 24px 16px; font-size: 13px; color: var(--text-2); border-bottom: 1px solid var(--line); }
+  .sh-logo-line .co-saved { font-size: 13px; }
+  .sh-body { flex: 1; overflow-y: auto; padding: 8px 24px 24px; }
+  .sh-group { margin-top: 16px; }
+  .sh-group h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .sh-job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; margin: 0 -10px; padding: 10px; border-radius: 10px; }
+  .sh-job:hover { background: var(--bg-alt); }
+  .sh-job b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-job small { grid-column: 1; font-size: 12px; color: var(--muted); }
+  .sh-job .sh-acts { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.15s var(--ease); }
+  .sh-job:hover .sh-acts, .sh-job:focus-within .sh-acts { opacity: 1; }
+  .sh-acts a { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--text-2); }
+  .sh-acts a:hover { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+  .pill.live::before { background: var(--good); }
+  .pill.soon::before { background: #d97706; }
+  .sh-foot { padding: 16px 24px; border-top: 1px solid var(--line); }
   .empty { padding: 48px 24px; text-align: center; color: var(--text-2); }
   .empty b { display: block; font: 500 18px/1.3 var(--serif); color: var(--text); }
   .note { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(28, 27, 25, 0.12); font-size: 13px; }
@@ -130,6 +165,9 @@
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="cards" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="rows" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M5 20h14"/></symbol>
 </svg>
 <div class="shell">
@@ -177,11 +215,27 @@
         <button type="button" data-layout="table" aria-pressed="false"><svg class="i"><use href="#rows"/></svg>Table</button>
       </div>
     </div>
-    <p class="tip">Drop a logo onto a company, or click one and paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
+    <p class="tip">Click a company to see its jobs. Drop a logo onto a company, or open it and paste the logo with <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
 
     <div class="grid" id="grid"></div>
   </main>
 </div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" aria-label="Company" aria-hidden="true">
+  <div class="sh-head">
+    <label class="sh-logo" id="sh-logo" title="Drop, paste or click to add the logo"></label>
+    <div class="sh-titles">
+      <h2 id="sh-name"></h2>
+      <div class="sh-sub num" id="sh-sub"></div>
+    </div>
+    <button class="icon-x" id="sh-close" aria-label="Close"><svg class="i"><use href="#x"/></svg></button>
+  </div>
+  <div class="sh-logo-line" id="sh-logo-line"></div>
+  <div class="sh-body" id="sh-body"></div>
+  <div class="sh-foot">
+    <a class="btn" href="post-job.html" id="sh-post"><svg class="i"><use href="#plus"/></svg>Post a job for this company</a>
+  </div>
+</aside>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div class="note" id="note" role="status" hidden></div>
 
@@ -196,6 +250,63 @@
     ["OHR Solutions", 1], ["Oxygene", 1], ["Rosslyn Academy", 1], ["Teach For Kenya", 1], ["TGL Credit", 1, svgLogo("#0b4f8a", "#fff", "TGL")],
     ["Safaricom", 1], ["Equity Bank", 1], ["Twiga Foods", 1], ["Sendy", 1], ["Copia Kenya", 1],
   ].map(([name, jobs, logo], i) => ({ id: i, name, jobs, logo: logo || null, saved: false }));
+
+  const TITLES = ["Front Office Assistant", "Accountant", "Sales Executive", "Customer Care Agent", "Driver", "ICT Officer", "Human Resource Officer",
+    "Marketing Assistant", "Procurement Officer", "Receptionist", "Case Administrator", "Legal Officer", "Nurse", "Teacher", "Credit Officer", "Store Keeper"];
+  const PLACES = ["Nairobi", "Mombasa", "Kisumu", "Nakuru", "Eldoret", "Machakos"];
+  const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const today = new Date(2026, 11, 3);
+  const addDays = (n) => new Date(today.getTime() + n * 86400000);
+  function jobsOf(c) {
+    // A few more than it has live, so closed jobs show too
+    const total = c.jobs + (c.id % 3);
+    return Array.from({ length: total }, (_, i) => {
+      const k = (c.id * 7 + i * 5) % TITLES.length;
+      const closed = i >= c.jobs;
+      const left = closed ? -((i + 1) * 9 + c.id) : ((c.id + i * 4) % 25) + 1;
+      return {
+        title: TITLES[k], place: PLACES[(c.id + i) % PLACES.length],
+        posted: addDays(closed ? left - 30 : -((i * 3 + c.id) % 14) - 1),
+        closes: addDays(left), state: closed ? "closed" : left <= 3 ? "soon" : "live",
+      };
+    });
+  }
+
+  let open = null;
+  function drawSheet() {
+    const c = cos[open];
+    if (!c) return;
+    const jobs = jobsOf(c);
+    const live = jobs.filter((j) => j.state !== "closed");
+    const closed = jobs.filter((j) => j.state === "closed");
+    $("sh-name").textContent = c.name;
+    $("sh-sub").textContent = [live.length && `${live.length} live`, closed.length && `${closed.length} closed`, `${jobs.length} posted in all`].filter(Boolean).join(" · ");
+    const logo = $("sh-logo");
+    logo.className = "sh-logo " + (c.logo ? "has" : "none");
+    logo.innerHTML = (c.logo ? `<img src="${c.logo}" alt="${esc(c.name)} logo">` : initials(c.name)) + (c.busy ? `<span class="busy"><span class="spin"></span></span>` : "");
+    $("sh-logo-line").innerHTML = c.saved
+      ? `<span class="co-saved"><svg class="i"><use href="#check"/></svg>Logo saved. It shows on ${live.length ? `its ${live.length} live job${live.length > 1 ? "s" : ""}` : "its jobs"} now</span><button class="link-btn" data-sh="add">Replace</button>`
+      : c.logo
+        ? `<span>Shows on all its jobs</span><button class="btn btn-sm" data-sh="add">Replace</button><button class="link-btn" data-sh="remove">Remove</button>`
+        : `<span>No logo yet: its jobs show <b style="font-weight:500">${initials(c.name)}</b></span><button class="btn btn-sm" data-sh="add"><svg class="i"><use href="#up"/></svg>Add logo</button>`;
+    const row = (j) => `<div class="sh-job" tabindex="0">
+        <b>${j.title}</b>
+        <span class="sh-acts"><a href="edit-job.html">Edit</a>${j.state !== "closed" ? `<a href="#">View<svg class="i"><use href="#ext"/></svg></a>` : ""}</span>
+        <small class="num">${j.place} · Posted ${fmt(j.posted)} · <span class="pill ${j.state}">${j.state === "closed" ? `Closed ${fmt(j.closes)}` : `Closes ${fmt(j.closes)}`}</span></small>
+      </div>`;
+    $("sh-body").innerHTML =
+      (live.length ? `<div class="sh-group"><h3>Live now</h3>${live.sort((a, b) => a.closes - b.closes).map(row).join("")}</div>` : "") +
+      (closed.length ? `<div class="sh-group"><h3>Closed</h3>${closed.sort((a, b) => b.closes - a.closes).map(row).join("")}</div>` : "") +
+      (jobs.length ? "" : `<p class="tip">No jobs yet</p>`);
+  }
+  function openSheet(id) {
+    open = id; sel = id; drawSheet(); draw();
+    $("sheet").classList.add("open"); $("sheet").setAttribute("aria-hidden", "false"); $("scrim").hidden = false;
+  }
+  function closeSheet() {
+    open = null; sel = null; draw();
+    $("sheet").classList.remove("open"); $("sheet").setAttribute("aria-hidden", "true"); $("scrim").hidden = true;
+  }
 
   let view = "need", sel = null, last = null, layout = localStorage.getItem("logos-layout") || "cards";
   const $ = (id) => document.getElementById(id);
@@ -271,10 +382,10 @@
 
   function take(c, file) {
     if (!file || !file.type.startsWith("image/")) return note("Please choose an image: PNG, JPG or WebP");
-    c.busy = true; draw();
+    c.busy = true; draw(); drawSheet();
     const reader = new FileReader();
     reader.onload = () => setTimeout(() => {
-      c.busy = false; c.logo = reader.result; c.saved = true; counts(); draw();
+      c.busy = false; c.logo = reader.result; c.saved = true; counts(); draw(); drawSheet();
       note(`Saved the ${esc(c.name)} logo. It shows on ${c.jobs ? `its ${c.jobs} job${c.jobs > 1 ? "s" : ""}` : "its jobs"} on the website now`);
     }, 900);
     reader.readAsDataURL(file);
@@ -286,13 +397,31 @@
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "add") { last = c; $("file").click(); return; }
     if (act === "remove") {
-      const was = c.logo; c.logo = null; c.saved = false; counts(); draw();
+      const was = c.logo; c.logo = null; c.saved = false; counts(); draw(); drawSheet();
       note(`Removed the ${esc(c.name)} logo. Its jobs show initials <button class="link-btn" id="undo">Undo</button>`);
       $("undo").onclick = () => { c.logo = was; counts(); draw(); $("note").hidden = true; };
       return;
     }
-    sel = sel === c.id ? null : c.id; draw();
+    openSheet(c.id);
   });
+  $("grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".co, .co-row")) openSheet(+e.target.dataset.id); });
+  $("sh-close").onclick = closeSheet;
+  $("scrim").onclick = closeSheet;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open !== null) closeSheet(); });
+  $("sheet").addEventListener("click", (e) => {
+    const c = cos[open]; if (!c) return;
+    const act = e.target.closest("[data-sh]")?.dataset.sh;
+    if (act === "add") { last = c; $("file").click(); }
+    if (act === "remove") {
+      const was = c.logo; c.logo = null; c.saved = false; counts(); draw(); drawSheet();
+      note(`Removed the ${esc(c.name)} logo. Its jobs show initials <button class="link-btn" id="undo">Undo</button>`);
+      $("undo").onclick = () => { c.logo = was; counts(); draw(); drawSheet(); $("note").hidden = true; };
+    }
+  });
+  $("sh-logo").onclick = () => { last = cos[open]; $("file").click(); };
+  $("sh-logo").addEventListener("dragover", (e) => { e.preventDefault(); $("sh-logo").classList.add("is-over"); });
+  $("sh-logo").addEventListener("dragleave", () => $("sh-logo").classList.remove("is-over"));
+  $("sh-logo").addEventListener("drop", (e) => { e.preventDefault(); $("sh-logo").classList.remove("is-over"); take(cos[open], e.dataTransfer.files[0]); });
   $("file").onchange = (e) => { if (last) take(last, e.target.files[0]); e.target.value = ""; };
   $("grid").addEventListener("dragover", (e) => { const el = e.target.closest(".co, .co-row"); if (!el) return; e.preventDefault(); document.querySelectorAll(".is-over").forEach((x) => x !== el && x.classList.remove("is-over")); el.classList.add("is-over"); });
   $("grid").addEventListener("dragleave", (e) => { const el = e.target.closest(".co, .co-row"); if (el && !el.contains(e.relatedTarget)) el.classList.remove("is-over"); });
