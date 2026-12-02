@@ -118,7 +118,11 @@ export async function loadInbox(member: CurrentMember) {
     today,
     cards,
     liveJobs: board.jobs.map(({ title, company, postedDay }) => ({ title, company, postedDay })),
-    tokens: tokens && { remaining: tokens.remaining, postersLeft: Math.floor(tokens.remaining / TOKENS_PER_POSTER) },
+    tokens: tokens && {
+      remaining: tokens.remaining,
+      postersLeft: Math.floor(tokens.remaining / TOKENS_PER_POSTER),
+      perPoster: TOKENS_PER_POSTER,
+    },
   };
 }
 

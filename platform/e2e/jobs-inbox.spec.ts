@@ -16,20 +16,19 @@ test("posters are read, flagged, approved or discarded, and today's channel post
   await page.goto("/admin/inbox");
   await page.getByRole("button", { name: /Load a sample batch/ }).click();
 
-  // Reading finishes, and the scam poster lands in Flagged
-  const tab = (name: string) => page.getByRole("button", { name: new RegExp(`^${name} [0-9]+`) });
-  // All 8 posters uploaded and read (the Reading tab is empty only once nothing is left to read)
+  // Reading finishes (the reading panel goes away), and the scam poster needs a look
+  const show = (name: string) => page.locator(".seg").getByRole("button", { name: new RegExp(`^${name} [0-9]+`) });
   await expect
     .poll(
       async () => {
-        const texts = await page.locator(".inbox-tabs button").allTextContents();
-        const count = (name: string) => Number(texts.find((t) => t.startsWith(name))?.replace(/[^0-9]/g, "") ?? 0);
-        return count("Reading") === 0 && count("Ready to publish") + count("Flagged") === 8;
+        const reading = await page.locator(".ai-reading").count();
+        const all = Number((await show("All").textContent())?.replace(/[^0-9]/g, "") ?? 0);
+        return reading === 0 && all === 8;
       },
       { timeout: 150_000 },
     )
     .toBe(true);
-  await tab("Flagged").click();
+  await show("Needs a look").click();
   await page.getByRole("button", { name: /Airport jobs/ }).click();
   await expect(page.locator(".d-flag", { hasText: "Possible scam" })).toBeVisible();
   await page.getByRole("button", { name: "Discard as scam" }).click();
@@ -37,19 +36,19 @@ test("posters are read, flagged, approved or discarded, and today's channel post
 
   // A clean poster is approved and goes live (the job opens in a panel over the list; Esc closes it)
   await page.keyboard.press("Escape");
-  await tab("Ready to publish").click();
+  await show("All").click();
   await page.getByRole("button", { name: /Accounts Assistant/ }).click();
   await expect(page.getByText("Ready to approve")).toBeVisible();
-  await page.getByRole("button", { name: /Approve & publish/ }).click();
+  await page.getByRole("button", { name: /Approve and publish/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published: Accounts Assistant" })).toBeVisible();
 
   // Today's channel post lists it with a link to the job page
-  await expect(page.getByRole("heading", { name: "Today's WhatsApp channel post" })).toBeVisible();
-  await expect(page.locator(".digest-text")).toContainText("Accounts Assistant");
-  await expect(page.locator(".digest-text")).toContainText("/jobs/accounts-assistant");
+  await expect(page.getByRole("heading", { name: "Today's channel post" })).toBeVisible();
+  await expect(page.locator(".bulk-post .wa-bubble")).toContainText("Accounts Assistant");
+  await expect(page.locator(".bulk-post .wa-bubble")).toContainText("/jobs/accounts-assistant");
 
-  // The discarded scam can be found under Discarded
+  // The discarded scam can be found under "Show them" (discarded this week)
   await page.keyboard.press("Escape");
-  await tab("Discarded").click();
+  await page.locator(".bulk-under").getByRole("button", { name: "Show them" }).click();
   await expect(page.getByRole("button", { name: /Airport jobs/ })).toBeVisible();
 });

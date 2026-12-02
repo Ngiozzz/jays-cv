@@ -21,7 +21,7 @@ const PER_REQUEST = 5;
 type Props = {
   aiPretend: boolean;
   sampleFiles: string[];
-  tokens: { remaining: number; postersLeft: number } | null;
+  tokens: { remaining: number; postersLeft: number; perPoster: number } | null;
   onAdded: (count: number) => void;
 };
 
@@ -123,9 +123,9 @@ export function IntakePanel({ aiPretend, sampleFiles, tokens, onAdded }: Props) 
   };
 
   return (
-    <section className="intake">
+    <section className="bulk-add" id="bulk-add">
       <label
-        className={dragging ? "dropzone intake-drop drag" : "dropzone intake-drop"}
+        className={["bulk-drop", dragging && "is-over", uploading && "is-busy"].filter(Boolean).join(" ")}
         onDragOver={(event) => {
           event.preventDefault();
           setDragging(true);
@@ -144,14 +144,22 @@ export function IntakePanel({ aiPretend, sampleFiles, tokens, onAdded }: Props) 
             event.target.value = "";
           }}
         />
-        <Icon name="upload" />
-        <strong>{uploading ? "Adding posters…" : "Drop today's posters or PDF adverts here"}</strong>
-        <small>
-          Flyers, screenshots, phone photos, or PDF adverts from WhatsApp (up to 4 MB each). Up to {MAX} at once. Or
-          copy a poster and press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere on this page.
-        </small>
+        <span className="bulk-drop-ic" aria-hidden="true">
+          {uploading ? <span className="spin" /> : <Icon name="upload" />}
+        </span>
+        <span className="bulk-drop-text">
+          <strong>{uploading ? "Adding the posters…" : "Drop today's posters here"}</strong>
+          <small>
+            Screenshots, photos or PDF adverts, up to {MAX} at once. You can also copy one and press <kbd>Ctrl</kbd>+
+            <kbd>V</kbd> anywhere on this page. The AI reads each one, and a poster with several jobs becomes several
+            jobs. Nothing goes live until you approve it
+          </small>
+        </span>
+        <span className="btn btn-primary bulk-drop-btn" aria-hidden="true">
+          Choose files
+        </span>
       </label>
-      <div className="intake-side">
+      <div className="bulk-add-line">
         <label className="intake-source">
           Where are they from?{" "}
           <select value={source} onChange={(event) => setSource(event.target.value)}>
@@ -160,28 +168,26 @@ export function IntakePanel({ aiPretend, sampleFiles, tokens, onAdded }: Props) 
             ))}
           </select>
         </label>
-        {aiPretend && (
-          <button type="button" className="btn btn-primary" onClick={loadSamples} disabled={uploading}>
-            Load a sample batch ({sampleFiles.length} posters)
-          </button>
-        )}
         {tokens && (
-          <p className="intake-est">
-            <b>About 2,000 tokens per poster.</b> {tokens.remaining.toLocaleString("en-KE")} tokens left ≈{" "}
-            {tokens.postersLeft.toLocaleString("en-KE")} posters.
-          </p>
+          <span>
+            About {tokens.perPoster.toLocaleString("en-KE")} AI tokens a poster ·{" "}
+            {tokens.remaining.toLocaleString("en-KE")} left, about {tokens.postersLeft.toLocaleString("en-KE")} posters
+          </span>
         )}
-        <ul className="intake-points">
-          <li>AI reads every poster{aiPretend ? " (pretend mode until the Claude key is added)" : ""}</li>
-          <li>Scams, duplicates and missing deadlines are flagged</li>
-          <li>Nothing goes live until someone approves it</li>
-        </ul>
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
+        {aiPretend && (
+          <span>
+            Pretend AI until the Claude key is added ·{" "}
+            <button type="button" className="link-btn" onClick={loadSamples} disabled={uploading}>
+              Load a sample batch ({sampleFiles.length} posters)
+            </button>
+          </span>
         )}
       </div>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { Icon } from "@/components/icons/Icon";
+import { WhatsAppBubble } from "./WhatsAppBubble";
 
 type Props = {
   jobId: string;
@@ -13,26 +13,6 @@ type Props = {
   posterUrl: string | null;
   channelPost: string;
 };
-
-// The channel post as WhatsApp shows it: *bold* in bold, links as links
-function formatted(text: string): ReactNode[] {
-  return text.split("\n").map((line, i) => (
-    <span key={i} className="wa-line">
-      {line.split(/(\*[^*\n]+\*|https?:\/\/\S+)/g).map((part, j) =>
-        part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
-          <b key={j}>{part.slice(1, -1)}</b>
-        ) : /^https?:\/\//.test(part) ? (
-          <span key={j} className="wa-link">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-      {line === "" && " "}
-    </span>
-  ));
-}
 
 // Right after a job first goes live: the post for the Job Vacancies channel, ready to copy, and where to
 // go next. The editor is one click away (Edit this job).
@@ -61,9 +41,7 @@ export function PublishedView({ jobId, title, company, closes, publicUrl, poster
             </div>
             <CopyButton text={channelPost} label="Copy for WhatsApp" className="btn btn-primary" />
           </div>
-          <div className="wa-screen">
-            <div className="wa-bubble">{formatted(channelPost)}</div>
-          </div>
+          <WhatsAppBubble text={channelPost} />
         </section>
 
         <aside className="published-side">

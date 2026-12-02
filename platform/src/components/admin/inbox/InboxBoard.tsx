@@ -1,6 +1,7 @@
 "use client";
 
 import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -20,7 +21,8 @@ import { NEEDS_CONFIRMING, flagsFor, isClean, type Flag } from "@/modules/inbox/
 import type { InboxCard, InboxData } from "@/modules/inbox/inbox.view";
 import type { JobInput } from "@/modules/jobs/jobs.schema";
 import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
-import { formatDay } from "@/modules/jobs/jobs.rules";
+import { daysUntil, formatDay } from "@/modules/jobs/jobs.rules";
+import { WhatsAppBubble } from "@/components/admin/jobs/WhatsAppBubble";
 import { FindProof } from "@/components/admin/jobs/FindProof";
 import { DragHandle, SortMenu, useCustomOrder, useRowDrag, useSortState } from "@/components/sort/SortMenu";
 import { byNewest, bySoonest, byText, CUSTOM, sortItems } from "@/components/sort/sorting";
@@ -28,22 +30,12 @@ import { KeyHints, KeysCard, useKeepInView, useListKeys, usePanelKeys } from "@/
 import { DISCARD_LABEL, InboxDetail } from "./InboxDetail";
 import type { ChosenLogo } from "./QuickForm";
 import { IntakePanel } from "./IntakePanel";
+import { ReadingPanel } from "./ReadingPanel";
 
-type View = "check" | "flagged" | "reading" | "approved" | "discarded";
-const VIEWS: { key: View; label: string }[] = [
-  { key: "check", label: "Ready to publish" },
-  { key: "flagged", label: "Flagged" },
-  { key: "reading", label: "Reading" },
-  { key: "approved", label: "Approved today" },
-  { key: "discarded", label: "Discarded" },
-];
-const EMPTY: Record<View, string> = {
-  check: "Nothing ready to approve.",
-  flagged: "Nothing flagged.",
-  reading: "Nothing being read.",
-  approved: "Nothing approved today yet.",
-  discarded: "Nothing discarded this week.",
-};
+// The list shows the jobs waiting to be checked (all of them, or only those that need a look), or
+// this week's discarded ones. Posters being read and jobs published today have their own parts.
+type View = "todo" | "flagged" | "discarded";
+type Bucket = "check" | "flagged" | "reading" | "approved" | "discarded";
 // The AI reads a few posters at once: quick, without flooding the server
 const READ_AT_ONCE = 3;
 
@@ -92,8 +84,6 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
       }),
     [data.cards, decided],
   );
-  // "Drop today's posters here" folds away; open at the start only when there's nothing yet
-  const [addOpen, setAddOpen] = useState(data.cards.length === 0);
   // The tabs stay in view while scrolling, just under the admin's top bar
   const barRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -114,9 +104,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     return () => observer.disconnect();
   }, []);
   const opening = initialId ? cards.find((card) => card.id === initialId) : undefined;
-  const [chosenView, setView] = useState<View>(
-    opening?.state === "reading" ? "reading" : opening?.state === "discarded" ? "discarded" : "check",
-  );
+  const [view, setView] = useState<View>(opening?.state === "discarded" ? "discarded" : "todo");
   const [selectedId, setSelectedId] = useState<string | null>(opening?.id ?? null);
   // Corrections and "Looks right" ticks made on this screen, ahead of the next refresh
   const [edits, setEdits] = useState<Record<string, JobInput>>({});
@@ -175,7 +163,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   );
 
   const viewOf = useCallback(
-    (card: InboxCard): View | null => {
+    (card: InboxCard): Bucket | null => {
       if (card.state === "reading") return "reading";
       if (card.state === "check") return isClean(flagsOf(card)) ? "check" : "flagged";
       if (card.state === "approved") return card.decidedToday ? "approved" : null;
@@ -185,17 +173,27 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   );
 
   const lists = useMemo(() => {
-    const grouped: Record<View, InboxCard[]> = { check: [], flagged: [], reading: [], approved: [], discarded: [] };
+    const grouped: Record<Bucket | "todo", InboxCard[]> = {
+      todo: [],
+      check: [],
+      flagged: [],
+      reading: [],
+      approved: [],
+      discarded: [],
+    };
     for (const card of cards) {
       const key = viewOf(card);
-      if (key) grouped[key].push(card);
+      if (!key) continue;
+      grouped[key].push(card);
+      if (key === "check" || key === "flagged") grouped.todo.push(card);
     }
     return grouped;
   }, [cards, viewOf]);
 
-  // When everything has been read, show what needs checking instead of an empty "Reading" tab
-  const view: View =
-    chosenView === "reading" && !lists.reading.length ? (lists.check.length ? "check" : "flagged") : chosenView;
+  // Jobs that were being read while this page was open: they slide into the list when they're done
+  const [seenReading, setSeenReading] = useState<string[]>(() => lists.reading.map((card) => card.id));
+  const newlyReading = lists.reading.filter((card) => !seenReading.includes(card.id));
+  if (newlyReading.length) setSeenReading([...seenReading, ...newlyReading.map((card) => card.id)]);
   const sources = useMemo(() => [...new Set(cards.map((card) => card.source))].sort(), [cards]);
   const list = useMemo(() => {
     const words = search.trim().toLowerCase();
@@ -231,7 +229,8 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   );
   // The panel is open only for a job someone clicked
   const selected = selectedId ? (cards.find((card) => card.id === selectedId) ?? null) : null;
-  const position = { index: selected ? Math.max(0, list.indexOf(selected)) : 0, total: list.length };
+  const steps = useMemo(() => (selected && !list.includes(selected) ? [selected] : list), [selected, list]);
+  const position = { index: selected ? Math.max(0, steps.indexOf(selected)) : 0, total: steps.length };
   const pickable = list.filter((card) => card.state === "check");
   const pickedCards = cards.filter((card) => picked.has(card.id) && card.state === "check");
   const allPicked = pickable.length > 0 && pickable.every((card) => picked.has(card.id));
@@ -270,11 +269,11 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 
   const go = useCallback(
     (step: 1 | -1) => {
-      const next = list[position.index + step];
+      const next = steps[position.index + step];
       if (next) setSelectedId(next.id);
       setDiscardOpen(false);
     },
-    [list, position.index],
+    [steps, position.index],
   );
 
   const nextAfter = (card: InboxCard) => {
@@ -462,26 +461,78 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     }));
   const digest = dailyDigest(digestJobs, today, siteUrl);
 
+  const waiting = lists.todo.length;
+  const step = waiting || lists.reading.length ? 2 : lists.approved.length ? 3 : 1;
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const switchView = (next: View) => {
+    setView(next);
+    setSelectedId(null);
+    setDiscardOpen(false);
+    setPicked(new Set());
+  };
+
   return (
     <>
-      <details className="intake-toggle" open={addOpen} onToggle={(event) => setAddOpen(event.currentTarget.open)}>
-        <summary>
-          <Icon name="upload" size={18} />
-          <span>Add posters</span>
-          <small>Drop or paste today&apos;s posters, screenshots, photos or PDFs</small>
-        </summary>
-        <IntakePanel
-          aiPretend={aiPretend}
-          sampleFiles={sampleFiles}
-          tokens={data.tokens}
-          onAdded={(count) => {
-            setNotice({ tone: "ok", text: `${count} poster${count > 1 ? "s" : ""} added. Reading now…` });
-            setView("reading");
-            setAddOpen(false);
-            refresh();
-          }}
-        />
-      </details>
+      <header className="bulk-head">
+        <h1>Bulk post</h1>
+        <p>
+          Today, {formatDay(today)}: <b className="num">{waiting}</b> to check ·{" "}
+          <b className="num">{lists.approved.length}</b> published · {lists.discarded.length} discarded this week
+        </p>
+      </header>
+
+      {/* The day in three steps; each one takes you to its part of the page */}
+      <nav className="bulk-steps" aria-label="Steps">
+        {[
+          {
+            n: 1,
+            id: "bulk-add",
+            label: "Add posters",
+            sub: lists.reading.length ? `${lists.reading.length} being read` : "Drop, paste or choose",
+          },
+          {
+            n: 2,
+            id: "bulk-check",
+            label: "Check and publish",
+            sub: waiting ? `${waiting} waiting` : "Nothing waiting",
+          },
+          {
+            n: 3,
+            id: "bulk-share",
+            label: "Share on WhatsApp",
+            sub: `${lists.approved.length} job${lists.approved.length === 1 ? "" : "s"} in today's post`,
+          },
+        ].map((item) => (
+          <button
+            key={item.n}
+            type="button"
+            className={item.n < step ? "bulk-step is-done" : item.n === step ? "bulk-step is-now" : "bulk-step"}
+            aria-current={item.n === step ? "step" : undefined}
+            onClick={() => goTo(item.id)}
+          >
+            <span className="bulk-step-n">{item.n < step ? <Icon name="check" size={14} /> : item.n}</span>
+            <span>
+              <b>{item.label}</b>
+              <small>{item.sub}</small>
+            </span>
+          </button>
+        ))}
+      </nav>
+
+      <IntakePanel
+        aiPretend={aiPretend}
+        sampleFiles={sampleFiles}
+        tokens={data.tokens}
+        onAdded={(count) => {
+          setNotice({ tone: "ok", text: `${count} poster${count > 1 ? "s" : ""} added. The AI is reading them now.` });
+          refresh();
+        }}
+      />
+      <ReadingPanel
+        cards={lists.reading}
+        tokensPerPoster={data.tokens?.perPoster ?? null}
+        onOpen={(id) => setSelectedId(id)}
+      />
 
       {notice && (
         <p className={notice.tone === "ok" ? "notice" : "notice notice-error"} role="status">
@@ -501,181 +552,280 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
       )}
       <AskForTokens message={notice?.text} />
 
-      <div className="inbox-bar" ref={barRef}>
-        <nav className="tabs inbox-tabs" aria-label="Show">
-          {VIEWS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={view === key}
-              className={key === "flagged" && lists.flagged.length ? "tab-alert" : undefined}
-              onClick={() => {
-                setView(key);
-                setSelectedId(null);
-                setDiscardOpen(false);
-                setPicked(new Set());
-              }}
-            >
-              {key === "reading" && lists.reading.length > 0 && (
-                <span className="spinner tab-spinner" aria-hidden="true" />
-              )}
-              {label} <span>{lists[key].length}</span>
+      <section id="bulk-check" className="bulk-section">
+        <div className="inbox-bar bulk-section-head" ref={barRef}>
+          <h2>
+            {view === "discarded" ? "Discarded this week" : "Check and publish"}{" "}
+            <small className="num">
+              {view === "discarded" ? lists.discarded.length : waiting ? `${waiting} waiting` : "nothing waiting"}
+            </small>
+          </h2>
+          <div className="seg" role="group" aria-label="Show">
+            <button type="button" aria-pressed={view === "todo"} onClick={() => switchView("todo")}>
+              All <span className="num">{waiting}</span>
             </button>
-          ))}
-        </nav>
-      </div>
-
-      <section className="panel inbox-table-panel">
-        <div className="inbox-filters">
-          <label className="inbox-search">
-            <Icon name="search" size={16} />
-            <span className="sr-only">Search</span>
-            <input
-              ref={searchRef}
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search title, employer, source…"
-            />
-          </label>
-          <label>
-            <span>Source</span>
-            <select value={source} onChange={(event) => setSource(event.target.value)}>
-              <option value="">All</option>
-              {sources.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>AI check</span>
-            <select value={aiFilter} onChange={(event) => setAiFilter(event.target.value as AiFilter)}>
-              <option value="">Any</option>
-              <option value="job">Real jobs</option>
-              <option value="unsure">Not sure</option>
-              <option value="none">Not checked</option>
-            </select>
-          </label>
-          <SortMenu options={SORTS} value={sort} onChange={setSort} custom />
+            <button
+              type="button"
+              aria-pressed={view === "flagged"}
+              className={lists.flagged.length ? "has-alert" : undefined}
+              onClick={() => switchView("flagged")}
+            >
+              Needs a look <span className="num">{lists.flagged.length}</span>
+            </button>
+            {view === "discarded" && (
+              <button type="button" aria-pressed="true">
+                Discarded <span className="num">{lists.discarded.length}</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        {pickable.length > 0 && (
-          <div className={pickedCards.length || bulk ? "inbox-bulk is-active" : "inbox-bulk"}>
-            <label className="inbox-check-all">
-              <input type="checkbox" checked={allPicked} onChange={(event) => pickAll(event.target.checked)} />
-              {pickedCards.length ? `${pickedCards.length} selected` : `Select all ${pickable.length}`}
+        <div className="panel inbox-table-panel">
+          <div className="inbox-filters">
+            <label className="inbox-search">
+              <Icon name="search" size={16} />
+              <span className="sr-only">Search</span>
+              <input
+                ref={searchRef}
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search"
+              />
             </label>
-            {pickedCards.length > 0 && (
-              <div className="inbox-bulk-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={publishPicked}
-                  disabled={Boolean(bulk) || busy}
-                >
-                  <Icon name="upload" size={16} />
-                  Publish {pickedCards.length}
-                </button>
-                <select
-                  aria-label="Why discard"
-                  value={bulkReason}
-                  onChange={(event) => setBulkReason(event.target.value)}
-                >
-                  {DISCARD_CHOICES.map((reason) => (
-                    <option key={reason} value={reason}>
-                      {DISCARD_LABEL[reason] ?? reason}
+            {sources.length > 1 && (
+              <label>
+                <span>Source</span>
+                <select value={source} onChange={(event) => setSource(event.target.value)}>
+                  <option value="">All</option>
+                  {sources.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={discardPicked}
-                  disabled={Boolean(bulk) || busy}
-                >
-                  <Icon name="trash" size={16} />
-                  Discard {pickedCards.length}
-                </button>
-                <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>
-                  Clear
-                </button>
-              </div>
+              </label>
             )}
-            {/* Inside the bar, so it stays in sight (and never under it) while the list scrolls */}
-            {bulk && (
-              <ProgressBar
-                className="ai-progress inbox-progress"
-                percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
-                label={`${bulk.verb} ${bulk.done} of ${bulk.total}…`}
-                ariaLabel="Jobs done"
-              />
+            {JOB_SOURCES_ON && (
+              <label>
+                <span>AI check</span>
+                <select value={aiFilter} onChange={(event) => setAiFilter(event.target.value as AiFilter)}>
+                  <option value="">Any</option>
+                  <option value="job">Real jobs</option>
+                  <option value="unsure">Not sure</option>
+                  <option value="none">Not checked</option>
+                </select>
+              </label>
             )}
+            <SortMenu options={SORTS} value={sort} onChange={setSort} custom />
           </div>
-        )}
-        {bulk && !pickable.length && (
-          <ProgressBar
-            className="ai-progress inbox-progress"
-            percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
-            label={`${bulk.verb} ${bulk.done} of ${bulk.total}…`}
-            ariaLabel="Jobs done"
-          />
-        )}
 
-        {list.length ? (
-          <div className="table-wrap-admin">
-            <table className="admin-table inbox-table">
-              <thead>
-                <tr>
-                  {custom && (
-                    <th className="col-drag">
-                      <span className="sr-only">Move</span>
-                    </th>
-                  )}
-                  <th className="inbox-col-pick">
-                    <span className="sr-only">Select</span>
-                  </th>
-                  <th className="inbox-col-thumb">
-                    <span className="sr-only">Advert</span>
-                  </th>
-                  <th>Job</th>
-                  <th>Location</th>
-                  <th>Deadline</th>
-                  <th>Source</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((card, index) => (
-                  <InboxRow
-                    key={card.id}
-                    active={index === active}
-                    custom={custom}
-                    dragProps={rowProps(card.id)}
-                    card={card}
-                    job={jobOf(card)}
-                    flags={flagsOf(card)}
-                    picked={picked.has(card.id)}
-                    onPick={() => togglePick(card.id)}
-                    onOpen={() => openRow(index)}
-                    siteUrl={siteUrl}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyTable
-            view={view}
-            filtered={lists[view].length > 0}
-            hasPosters={cards.length > 0}
-            waiting={lists.check.length + lists.flagged.length}
-          />
-        )}
+          {pickable.length > 0 && (
+            <div className={pickedCards.length || bulk ? "inbox-bulk is-active" : "inbox-bulk"}>
+              <label className="inbox-check-all">
+                <input type="checkbox" checked={allPicked} onChange={(event) => pickAll(event.target.checked)} />
+                {pickedCards.length ? `${pickedCards.length} selected` : `Select all ${pickable.length}`}
+              </label>
+              {pickedCards.length > 0 && (
+                <div className="inbox-bulk-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={publishPicked}
+                    disabled={Boolean(bulk) || busy}
+                  >
+                    {bulk?.verb === "Publishing" ? (
+                      <span className="spin" aria-hidden="true" />
+                    ) : (
+                      <Icon name="upload" size={16} />
+                    )}
+                    Publish {pickedCards.length}
+                  </button>
+                  <select
+                    aria-label="Why discard"
+                    value={bulkReason}
+                    onChange={(event) => setBulkReason(event.target.value)}
+                  >
+                    {DISCARD_CHOICES.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {DISCARD_LABEL[reason] ?? reason}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={discardPicked}
+                    disabled={Boolean(bulk) || busy}
+                  >
+                    <Icon name="trash" size={16} />
+                    Discard {pickedCards.length}
+                  </button>
+                  <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>
+                    Clear
+                  </button>
+                </div>
+              )}
+              {/* Inside the bar, so it stays in sight (and never under it) while the list scrolls */}
+              {bulk && (
+                <ProgressBar
+                  className="ai-progress inbox-progress"
+                  percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
+                  label={`${bulk.verb} ${bulk.done} of ${bulk.total}…`}
+                  ariaLabel="Jobs done"
+                />
+              )}
+            </div>
+          )}
+          {bulk && !pickable.length && (
+            <ProgressBar
+              className="ai-progress inbox-progress"
+              percent={Math.round((bulk.done / Math.max(1, bulk.total)) * 100)}
+              label={`${bulk.verb} ${bulk.done} of ${bulk.total}…`}
+              ariaLabel="Jobs done"
+            />
+          )}
+
+          {list.length ? (
+            <div className="table-wrap-admin">
+              <table className="admin-table inbox-table bulk-table">
+                <thead className="sr-only">
+                  <tr>
+                    {custom && <th>Move</th>}
+                    <th>Select</th>
+                    <th>Advert</th>
+                    <th>Job</th>
+                    <th>Deadline</th>
+                    <th>Check</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((card, index) => (
+                    <InboxRow
+                      key={card.id}
+                      active={index === active}
+                      custom={custom}
+                      fresh={seenReading.includes(card.id)}
+                      dragProps={rowProps(card.id)}
+                      card={card}
+                      job={jobOf(card)}
+                      flags={flagsOf(card)}
+                      today={today}
+                      picked={picked.has(card.id)}
+                      onPick={() => togglePick(card.id)}
+                      onOpen={() => openRow(index)}
+                      onDiscard={() => openRow(index, true)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyTable
+              view={view}
+              filtered={lists[view].length > 0}
+              hasPosters={cards.length > 0}
+              reading={lists.reading.length}
+              onShare={() => goTo("bulk-share")}
+            />
+          )}
+        </div>
+        <div className="bulk-under">
+          {view === "discarded" ? (
+            <button type="button" className="link-btn" onClick={() => switchView("todo")}>
+              Back to the jobs to check
+            </button>
+          ) : (
+            lists.discarded.length > 0 && (
+              <span>
+                {lists.discarded.length} discarded this week ·{" "}
+                <button type="button" className="link-btn" onClick={() => switchView("discarded")}>
+                  Show them
+                </button>{" "}
+                (you can bring one back)
+              </span>
+            )
+          )}
+          <KeyHints onShowAll={() => setKeysOpen(true)} />
+        </div>
       </section>
 
-      <KeyHints onShowAll={() => setKeysOpen(true)} />
       <KeysCard open={keysOpen} onClose={() => setKeysOpen(false)} />
+
+      <section id="bulk-share" className="bulk-section">
+        <div className="bulk-section-head">
+          <h2>
+            Published today{" "}
+            <small className="num">
+              {lists.approved.length} job{lists.approved.length === 1 ? "" : "s"}
+            </small>
+          </h2>
+          <Link className="btn btn-ghost btn-sm" href="/admin/jobs">
+            Open the Job board
+          </Link>
+        </div>
+        {lists.approved.length ? (
+          <div className="bulk-share">
+            <div className="panel bulk-pub-list">
+              {lists.approved.map((card) => {
+                const job = jobOf(card);
+                return (
+                  <div key={card.id} className="bulk-pub">
+                    <button type="button" className="bulk-pub-open" onClick={() => setSelectedId(card.id)}>
+                      <span className="bulk-thumb small">
+                        {card.posterUrl ? (
+                          <img src={card.posterUrl} alt="" loading="lazy" />
+                        ) : (
+                          <Icon name="globe" size={16} />
+                        )}
+                      </span>
+                      <span className="bulk-pub-text">
+                        <b>{job?.title || "Untitled job"}</b>
+                        <small>
+                          {[
+                            job?.company,
+                            job && !job.openEnded && job.deadline
+                              ? `Deadline ${formatDay(job.deadline)}`
+                              : "Open until filled",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </span>
+                    </button>
+                    {card.jobSlug && (
+                      <a
+                        className="bulk-pub-live"
+                        href={`${siteUrl}/jobs/${card.jobSlug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Live ↗
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <aside className="panel bulk-post">
+              <div className="bulk-post-head">
+                <div>
+                  <h3>Today&apos;s channel post</h3>
+                  <p>Every job published today in one message, with links back to the website</p>
+                </div>
+                <CopyButton text={digest} label="Copy post" />
+              </div>
+              <WhatsAppBubble text={digest} />
+            </aside>
+          </div>
+        ) : (
+          <p className="panel bulk-none">
+            Nothing published yet today. Jobs you approve show here, with today&apos;s post for the WhatsApp channel
+            ready to copy.
+          </p>
+        )}
+      </section>
 
       {selected && (
         <JobPanel
@@ -712,7 +862,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
               await restoreInboxItemAction(selected.id);
               setDecided(({ [selected.id]: _was, ...rest }) => rest);
               setSelectedId(null);
-              setView("check");
+              setView("todo");
               refresh();
             }}
             onReread={async (caption) => {
@@ -732,19 +882,6 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
           </p>
         </JobPanel>
       )}
-
-      {digest && (
-        <section className="panel digest">
-          <div className="panel-head">
-            <div>
-              <h2>Today&apos;s WhatsApp channel post</h2>
-              <p className="panel-sub">Every job approved today in one message, with links back to the website.</p>
-            </div>
-            <CopyButton text={digest} label="Copy post" />
-          </div>
-          <pre className="digest-text">{digest}</pre>
-        </section>
-      )}
     </>
   );
 }
@@ -752,22 +889,38 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 function InboxRow(props: {
   active: boolean;
   custom: boolean;
+  // Just read while the page was open: it slides in
+  fresh: boolean;
   dragProps: React.HTMLAttributes<HTMLTableRowElement>;
   card: InboxCard;
   job: JobInput | null;
   flags: Flag[];
+  today: string;
   picked: boolean;
   onPick: () => void;
   onOpen: () => void;
-  siteUrl: string;
+  onDiscard: () => void;
 }) {
-  const { card, job, flags } = props;
+  const { card, job, flags, today } = props;
   const warnings = flags.filter((flag) => flag.level !== "info");
-  const reading = card.state === "reading";
+  const checking = card.state === "check";
+  const days = job && !job.openEnded && job.deadline ? daysUntil(job.deadline, today) : null;
+  const where = [
+    job?.company || "Employer not set",
+    job?.location && job.location !== "Not specified" ? job.location : null,
+  ].filter(Boolean);
+  const from = [
+    card.source !== "Uploaded" ? card.source : null,
+    card.part ? `Job ${card.part.index} of ${card.part.total} on one poster` : null,
+  ].filter(Boolean);
   return (
     <tr
       data-key-row
-      className={[props.picked && "is-picked", props.active && "is-active"].filter(Boolean).join(" ") || undefined}
+      className={
+        [props.picked && "is-picked", props.active && "is-active", props.fresh && "is-fresh"]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
       {...props.dragProps}
     >
       {props.custom && (
@@ -776,7 +929,7 @@ function InboxRow(props: {
         </td>
       )}
       <td className="inbox-col-pick">
-        {card.state === "check" && (
+        {checking && (
           <label className="pick-target">
             <input
               type="checkbox"
@@ -787,91 +940,84 @@ function InboxRow(props: {
           </label>
         )}
       </td>
-      <td className="inbox-col-thumb">
-        <button
-          type="button"
-          className={reading ? "inbox-thumb is-reading" : "inbox-thumb"}
-          onClick={props.onOpen}
-          tabIndex={-1}
-          aria-hidden="true"
-        >
+      <td className="bulk-col-thumb">
+        <button type="button" className="bulk-thumb" onClick={props.onOpen} tabIndex={-1} aria-hidden="true">
           {card.posterUrl ? (
             <img src={card.posterUrl} alt="" loading="lazy" />
           ) : (
-            <span className="q-page">{card.pageUrl && /\.pdf(\?|#|$)/i.test(card.pageUrl) ? "PDF" : "Web"}</span>
+            <span>{card.pageUrl && /\.pdf(\?|#|$)/i.test(card.pageUrl) ? "PDF" : card.pdfUrl ? "PDF" : "Web"}</span>
           )}
         </button>
       </td>
       <td>
-        {reading ? (
-          <span className="reading-cell" role="status">
-            <strong className="q-reading">
-              <span className="spinner" aria-hidden="true" />
-              {card.posterUrl ? "Reading poster…" : "Reading job page…"}
-            </strong>
-            <span className="reading-bar" aria-hidden="true" />
+        <button type="button" className="inbox-title" onClick={props.onOpen}>
+          {job?.title || "Untitled job"}
+        </button>
+        <small className="inbox-sub">{where.join(" · ")}</small>
+        {from.length > 0 && <small className="bulk-from">{from.join(" · ")}</small>}
+        {(card.state === "check" && card.proofApply) || card.aiCheckReason ? (
+          <span className="q-flags">
+            {checking && <FindProof apply={card.proofApply} deadline={null} posted={null} pageUrl={null} compact />}
+            {card.aiCheckReason && (
+              <span className={card.aiCheck === "job" ? "inbox-ai ok" : "inbox-ai"} title={card.aiCheckReason}>
+                AI: {card.aiCheckReason}
+              </span>
+            )}
           </span>
+        ) : null}
+      </td>
+      <td className="bulk-col-when">
+        {job?.openEnded ? (
+          <b>Open until filled</b>
+        ) : job?.deadline ? (
+          <>
+            <b className="num">{formatDay(job.deadline)}</b>
+            <small className={days !== null && days < 3 ? "is-soon" : undefined}>
+              {days === null
+                ? ""
+                : days < 0
+                  ? "Already closed"
+                  : days === 0
+                    ? "Closes today"
+                    : days === 1
+                      ? "1 day left"
+                      : `${days} days left`}
+            </small>
+          </>
         ) : (
-          <button type="button" className="inbox-title" onClick={props.onOpen}>
-            {job?.title || "Untitled job"}
+          <>
+            <b>Not on the poster</b>
+            <small>Add it before publishing</small>
+          </>
+        )}
+      </td>
+      <td className="bulk-col-check">
+        {checking &&
+          (warnings.length ? (
+            <>
+              <span className="bulk-check warn">Needs a look</span>
+              <small title={warnings.map((flag) => flag.more).join(" ")}>
+                {warnings.map((flag) => flag.text).join(", ")}
+              </small>
+            </>
+          ) : (
+            <>
+              <span className="bulk-check ok">Looks right</span>
+              <small>Ready to publish</small>
+            </>
+          ))}
+        {card.state === "discarded" && (
+          <span className="bulk-check gone">{DISCARD_LABEL[card.discardReason ?? "other"]}</span>
+        )}
+      </td>
+      <td className="bulk-col-acts">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={props.onOpen}>
+          {checking ? "Check" : "Open"}
+        </button>
+        {checking && (
+          <button type="button" className="btn btn-quiet btn-sm" onClick={props.onDiscard}>
+            Discard
           </button>
-        )}
-        {!reading && <small className="inbox-sub">{job?.company || "Employer not set"}</small>}
-        <span className="q-flags">
-          {card.state === "check" &&
-            (warnings.length ? (
-              warnings.map((flag) => (
-                <span key={flag.key + flag.text} className={`iflag ${flag.level}`} title={flag.more}>
-                  {flag.text}
-                </span>
-              ))
-            ) : (
-              <span className="iflag ok">Ready</span>
-            ))}
-          {card.state === "approved" &&
-            (card.jobSlug ? (
-              <a
-                className="iflag live"
-                href={`${props.siteUrl}/jobs/${card.jobSlug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Live ↗
-              </a>
-            ) : (
-              <span className="iflag live">Live</span>
-            ))}
-          {card.state === "discarded" && (
-            <span className="iflag gone">{DISCARD_LABEL[card.discardReason ?? "other"]}</span>
-          )}
-          {card.state === "check" && (
-            <FindProof apply={card.proofApply} deadline={null} posted={null} pageUrl={null} compact />
-          )}
-          {card.aiCheckReason && card.state !== "approved" && (
-            <span className={card.aiCheck === "job" ? "inbox-ai ok" : "inbox-ai"} title={card.aiCheckReason}>
-              AI: {card.aiCheckReason}
-            </span>
-          )}
-        </span>
-      </td>
-      <td className="inbox-col-text">
-        {reading ? <span className="skel-line" aria-hidden="true" /> : job?.location || "Not specified"}
-      </td>
-      <td className="inbox-col-text inbox-col-date">
-        {reading ? (
-          <span className="skel-line short" aria-hidden="true" />
-        ) : job?.openEnded || !job?.deadline ? (
-          "Open"
-        ) : (
-          formatDay(job.deadline)
-        )}
-      </td>
-      <td className="inbox-col-text">
-        {card.source}
-        {card.part && (
-          <small className="inbox-sub">
-            Job {card.part.index} of {card.part.total}
-          </small>
         )}
       </td>
     </tr>
@@ -919,30 +1065,39 @@ function JobPanel({ children, onClose, openId }: { children: React.ReactNode; on
   );
 }
 
-function EmptyTable(props: { view: View; filtered: boolean; hasPosters: boolean; waiting: number }) {
+function EmptyTable(props: {
+  view: View;
+  filtered: boolean;
+  hasPosters: boolean;
+  reading: number;
+  onShare: () => void;
+}) {
+  const [title, text] = props.filtered
+    ? ["Nothing matches", "Clear the search or pick another source."]
+    : props.view === "discarded"
+      ? ["Nothing discarded this week", "Jobs you discard are kept here for a week, in case you want one back."]
+      : props.view === "flagged"
+        ? ["Nothing needs a look", "Every job waiting has everything it needs."]
+        : props.reading
+          ? ["Nothing to check yet", "The jobs being read show here as soon as the AI is done."]
+          : !props.hasPosters
+            ? [
+                "No jobs yet",
+                JOB_SOURCES_ON
+                  ? "Add posters above, or let your job sources find some."
+                  : "Add the posters you've found above: drop, paste or choose them.",
+              ]
+            : ["All caught up", "Every job has been published or discarded."];
   return (
-    <div className="d-empty">
+    <div className="d-empty bulk-empty">
       <Icon name="inbox" />
-      <h2>
-        {props.filtered
-          ? "Nothing matches these filters"
-          : !props.hasPosters
-            ? "No jobs yet"
-            : props.waiting
-              ? EMPTY[props.view]
-              : "All caught up"}
-      </h2>
-      <p>
-        {props.filtered
-          ? "Clear the search or pick another source."
-          : !props.hasPosters
-            ? JOB_SOURCES_ON
-              ? "Add posters above, or let your job sources find some."
-              : "Add the posters you've found above: drop, paste or choose them."
-            : props.waiting
-              ? `${props.waiting} job${props.waiting > 1 ? "s are" : " is"} waiting in the other tabs.`
-              : "Every job has been published or discarded. Copy today's channel post below."}
-      </p>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {title === "All caught up" && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={props.onShare}>
+          Go to today&apos;s channel post
+        </button>
+      )}
     </div>
   );
 }

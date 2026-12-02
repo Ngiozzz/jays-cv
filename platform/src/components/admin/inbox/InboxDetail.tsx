@@ -182,8 +182,8 @@ export function InboxDetail(props: Props) {
               Skip for now
             </button>
             <button type="button" className="btn btn-primary" onClick={props.onApprove} disabled={props.busy}>
-              <Icon name="check" />
-              {props.busy ? "Publishing…" : "Approve & publish"} <kbd>A</kbd>
+              {props.busy ? <span className="spin" aria-hidden="true" /> : <Icon name="check" />}
+              {props.busy ? "Publishing…" : "Approve and publish"} <kbd>A</kbd>
             </button>
           </div>
         )
@@ -391,8 +391,8 @@ function CaptionBox({ card, onReread }: { card: InboxCard; onReread: (caption: s
             setSending(false);
           }}
         >
-          <Icon name="sparkle" />
-          {sending ? "Sending…" : "Read again with this text"}
+          {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}
+          {sending ? "Starting the AI…" : "Read again with this text"}
         </button>
       </span>
     </label>
