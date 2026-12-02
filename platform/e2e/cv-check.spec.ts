@@ -6,7 +6,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 config({ path: ".env.local", quiet: true });
 
 // "Check it yourself" from a job page, with the pretend M-Pesa and the pretend AI (no keys in
-// development): upload a CV, pay KES 10 on the "phone", read the feedback. Then "Let us tailor it":
+// development): upload a CV, pay KES 25 on the "phone", read the feedback. Then "Let us tailor it":
 // the order form starts with the details read off the CV, and the checked CV moves to the order.
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL ?? "" }) });

@@ -92,7 +92,7 @@ model BusinessSettings {
   // Abandoned (never paid) orders are deleted this many days after they were placed
   deleteAbandonedDays   Int       @default(30)
   // What a client pays for "Check it yourself": AI feedback on their CV for one job (KES)
-  cvCheckPrice          Int       @default(10)
+  cvCheckPrice          Int       @default(25)
   aiWarnPct             Int       @default(20)
   // When someone's own monthly AI allowance is used up, they carry on from the shared pool
   aiPoolFallback        Boolean   @default(true)

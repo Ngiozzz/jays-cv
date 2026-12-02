@@ -15,7 +15,7 @@ const before: StoredSettings = {
   autoCompleteDays: 5,
   revisionHours: 24,
   deleteAbandonedDays: 30,
-  cvCheckPrice: 10,
+  cvCheckPrice: 25,
   retentionMonths: 6,
   posterRetentionMonths: 3,
   aiWarnPct: 20,
