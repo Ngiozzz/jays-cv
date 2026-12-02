@@ -125,13 +125,16 @@ function SourceInbox({ sources, maxFailures }: { sources: JobSourceRow[]; maxFai
     attention: rows.filter((row) => row.enabled && row.lastError).length,
     off: rows.filter((row) => !row.enabled).length,
   };
+  // The open source stays in view, whatever the tab: in Unread, opening it marks it read, and it used
+  // to vanish before its jobs showed
   const visible = rows.filter(
     (row) =>
-      matchesSearch(row, search) &&
-      (view === "all" ||
-        (view === "unread" && row.unread) ||
-        (view === "attention" && row.enabled && row.lastError) ||
-        (view === "off" && !row.enabled)),
+      row.id === openId ||
+      (matchesSearch(row, search) &&
+        (view === "all" ||
+          (view === "unread" && row.unread) ||
+          (view === "attention" && row.enabled && row.lastError) ||
+          (view === "off" && !row.enabled))),
   );
   const pickedRows = rows.filter((row) => picked.has(row.id));
   const allPicked = visible.length > 0 && visible.every((row) => picked.has(row.id));
@@ -228,6 +231,7 @@ function SourceInbox({ sources, maxFailures }: { sources: JobSourceRow[]; maxFai
             onClick={() => {
               setView(key);
               setPicked(new Set());
+              setOpened(null);
             }}
           >
             {label}
