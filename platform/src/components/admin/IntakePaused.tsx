@@ -1,20 +1,27 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons/Icon";
 
-// Shown on Bulk post, Job sources and Jobs found while they are switched off (see modules/jobs/intake.ts)
+// Shown on Job sources and Jobs found while the job scraper is switched off (see modules/jobs/intake.ts)
 export function IntakePaused({ what }: { what: string }) {
   return (
     <section className="panel paused-panel">
       <Icon name="clock" />
       <h2>{what} is switched off for now</h2>
       <p>
-        Jobs are posted one at a time for now. Upload a poster in Post a job and the AI fills in the form for you.
-        Nothing here was deleted: it comes back once it&apos;s been reworked.
+        The job scraper isn&apos;t looking for jobs for now. Post the jobs you find yourself: one at a time in Post a
+        job, or several posters at once in Bulk post. Nothing here was deleted: it comes back once it&apos;s been
+        reworked.
       </p>
-      <Link className="btn btn-primary" href="/admin/jobs/new">
-        <Icon name="plus" size={18} />
-        Post a job
-      </Link>
+      <div className="paused-acts">
+        <Link className="btn btn-primary" href="/admin/jobs/new">
+          <Icon name="plus" size={18} />
+          Post a job
+        </Link>
+        <Link className="btn btn-ghost" href="/admin/inbox">
+          <Icon name="inbox" size={18} />
+          Bulk post
+        </Link>
+      </div>
     </section>
   );
 }

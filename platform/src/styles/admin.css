@@ -7413,3 +7413,8 @@ a.iflag {
   margin: 0 0 6px;
   color: var(--muted);
 }
+.paused-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

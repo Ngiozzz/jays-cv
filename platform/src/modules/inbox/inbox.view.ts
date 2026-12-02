@@ -1,3 +1,4 @@
+import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
 import "server-only";
 import { fileStore } from "@/lib/storage";
 import type { LinkResult } from "@/modules/ai/links";
@@ -75,39 +76,43 @@ export async function loadInbox(member: CurrentMember) {
     return group.length > 1 ? { index: group.indexOf(row.id) + 1, total: group.length } : null;
   };
 
-  const cards: InboxCard[] = rows.map((row) => {
-    const reading = row.reading ? jobDraftSchema.safeParse(row.reading) : null;
-    return {
-      id: row.id,
-      state: row.state.toLowerCase() as InboxState,
-      posterUrl: row.posterPath ? fileStore.publicUrl("job-posters", row.posterPath) : null,
-      pageUrl: row.pageUrl,
-      pdfUrl: row.advertPdfPath ? fileStore.publicUrl("job-adverts", row.advertPdfPath) : null,
-      aiCheck: row.aiCheck,
-      aiCheckReason: row.aiCheckReason,
-      proofApply: row.proofApply,
-      proofDeadline: row.proofDeadline,
-      postedOn: row.postedOn,
-      posterName: row.posterName,
-      source: row.source,
-      rawText: row.rawText,
-      caption: row.caption,
-      links: Array.isArray(row.links) ? (row.links as LinkResult[]) : [],
-      part: partOf(row),
-      splitOff: Boolean(row.splitFromId),
-      aiScam: (SCAM_RISKS as readonly string[]).includes(row.scamRisk ?? "")
-        ? { risk: row.scamRisk as ScamRisk, reason: row.scamReason ?? "" }
-        : null,
-      // A poster the AI couldn't read has an untitled job; the team types it in
-      job: reading?.success ? reading.data : row.reading ? (row.reading as JobInput) : null,
-      unsure: row.unsure,
-      checked: row.checked,
-      readError: row.readError,
-      discardReason: row.discardReason,
-      jobSlug: row.job?.slug ?? null,
-      decidedToday: row.decidedAt ? todayInNairobi(row.decidedAt) === today : false,
-    };
-  });
+  // With the job scraper switched off, only what the team uploaded shows: the scraper's finds stay
+  // saved, out of sight (and so are never read, which spends AI tokens)
+  const cards: InboxCard[] = rows
+    .filter((row) => JOB_SOURCES_ON || !row.jobSourceId)
+    .map((row) => {
+      const reading = row.reading ? jobDraftSchema.safeParse(row.reading) : null;
+      return {
+        id: row.id,
+        state: row.state.toLowerCase() as InboxState,
+        posterUrl: row.posterPath ? fileStore.publicUrl("job-posters", row.posterPath) : null,
+        pageUrl: row.pageUrl,
+        pdfUrl: row.advertPdfPath ? fileStore.publicUrl("job-adverts", row.advertPdfPath) : null,
+        aiCheck: row.aiCheck,
+        aiCheckReason: row.aiCheckReason,
+        proofApply: row.proofApply,
+        proofDeadline: row.proofDeadline,
+        postedOn: row.postedOn,
+        posterName: row.posterName,
+        source: row.source,
+        rawText: row.rawText,
+        caption: row.caption,
+        links: Array.isArray(row.links) ? (row.links as LinkResult[]) : [],
+        part: partOf(row),
+        splitOff: Boolean(row.splitFromId),
+        aiScam: (SCAM_RISKS as readonly string[]).includes(row.scamRisk ?? "")
+          ? { risk: row.scamRisk as ScamRisk, reason: row.scamReason ?? "" }
+          : null,
+        // A poster the AI couldn't read has an untitled job; the team types it in
+        job: reading?.success ? reading.data : row.reading ? (row.reading as JobInput) : null,
+        unsure: row.unsure,
+        checked: row.checked,
+        readError: row.readError,
+        discardReason: row.discardReason,
+        jobSlug: row.job?.slug ?? null,
+        decidedToday: row.decidedAt ? todayInNairobi(row.decidedAt) === today : false,
+      };
+    });
 
   return {
     today,

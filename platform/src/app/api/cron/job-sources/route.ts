@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 import { morningRun } from "@/modules/job-sources/morning.service";
-import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
+import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
 
 // Vercel stops a function after this many seconds
 export const maxDuration = 300;
@@ -15,6 +15,6 @@ export async function GET(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   // Job sources are switched off for now: no checking, no reading, no AI tokens spent
-  if (!BULK_INTAKE_ON) return Response.json({ paused: true, runs: [] });
+  if (!JOB_SOURCES_ON) return Response.json({ paused: true, runs: [] });
   return Response.json({ runs: await morningRun(Date.now() + WORK_FOR_MS) });
 }

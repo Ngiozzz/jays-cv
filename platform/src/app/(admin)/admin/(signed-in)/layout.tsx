@@ -5,7 +5,7 @@ import { ADMIN_NAV } from "@/components/admin/admin-nav";
 import { aiDownStatus, type AiDown } from "@/modules/ai/ai-status";
 import { aiIsUp } from "@/modules/ai/claude";
 import { can } from "@/modules/team/permissions";
-import { BULK_INTAKE_ON, BULK_INTAKE_PATHS } from "@/modules/jobs/intake";
+import { JOB_SOURCES_ON, JOB_SOURCES_PATHS } from "@/modules/jobs/intake";
 import { requireMember, type CurrentMember } from "@/modules/team/current-member";
 
 // Everything here needs a signed-in, active team member. The session is read at request time,
@@ -51,7 +51,7 @@ function AiDownBanner({ down }: { down: AiDown }) {
 
 function visibleNav(member: CurrentMember): FrameNavItem[] {
   return ADMIN_NAV.filter((item) => !item.permission || can(member, item.permission))
-    .filter((item) => BULK_INTAKE_ON || !BULK_INTAKE_PATHS.includes(item.href))
+    .filter((item) => JOB_SOURCES_ON || !JOB_SOURCES_PATHS.includes(item.href))
     .map(({ href, label, icon, group, phase }) => ({ href, label, icon, group, phase }));
 }
 

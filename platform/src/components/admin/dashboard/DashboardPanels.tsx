@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
+import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
 import { JobLogo } from "@/components/jobs/JobLogo";
 import { formatKes, formatNumber } from "@/lib/money";
 import type { DashboardData } from "@/modules/dashboard/dashboard.service";
@@ -119,7 +119,7 @@ export function JobsBoardCard({ jobs, waiting }: { jobs: Jobs; waiting: number }
   const rows: [string, number, string][] = [
     ["Live on the website", jobs.live, "/admin/jobs?status=published"],
     ["Closing in 7 days", jobs.closingSoon, "/admin/jobs?status=published"],
-    ...(BULK_INTAKE_ON ? [["Waiting in Bulk post", waiting, "/admin/inbox"] as [string, number, string]] : []),
+    ...(JOB_SOURCES_ON ? [["Waiting in Bulk post", waiting, "/admin/inbox"] as [string, number, string]] : []),
     ["Drafts", jobs.drafts, "/admin/jobs?status=draft"],
     ["Closed, in the Archive", jobs.expired, "/admin/jobs?status=expired"],
   ];
@@ -127,7 +127,7 @@ export function JobsBoardCard({ jobs, waiting }: { jobs: Jobs; waiting: number }
     <section className="panel">
       <div className="panel-head">
         <h2>Jobs board</h2>
-        {BULK_INTAKE_ON ? <Link href="/admin/inbox">Bulk post</Link> : <Link href="/admin/jobs/new">Post a job</Link>}
+        <Link href="/admin/inbox">Bulk post</Link>
       </div>
       <ul className="rows tally">
         {rows.map(([label, value, href]) => (

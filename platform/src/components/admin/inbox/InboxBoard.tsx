@@ -1,5 +1,6 @@
 "use client";
 
+import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -935,7 +936,9 @@ function EmptyTable(props: { view: View; filtered: boolean; hasPosters: boolean;
         {props.filtered
           ? "Clear the search or pick another source."
           : !props.hasPosters
-            ? "Add posters above, or let your job sources find some."
+            ? JOB_SOURCES_ON
+              ? "Add posters above, or let your job sources find some."
+              : "Add the posters you've found above: drop, paste or choose them."
             : props.waiting
               ? `${props.waiting} job${props.waiting > 1 ? "s are" : " is"} waiting in the other tabs.`
               : "Every job has been published or discarded. Copy today's channel post below."}
