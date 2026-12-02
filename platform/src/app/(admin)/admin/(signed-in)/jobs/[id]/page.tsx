@@ -2,10 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NotAllowed } from "@/components/admin/NotAllowed";
 import { JobEditor } from "@/components/admin/jobs/JobEditor";
-import { PublishedNotice } from "@/components/admin/jobs/PublishedNotice";
+import { PublishedView } from "@/components/admin/jobs/PublishedView";
+import { Icon } from "@/components/icons/Icon";
 import { env } from "@/lib/env";
 import { aiPretendMode } from "@/modules/ai/claude";
-import { closingDay, displayStatus, postedLabel, todayInNairobi } from "@/modules/jobs/jobs.rules";
+import {
+  closingDay,
+  daysLeftText,
+  displayStatus,
+  formatDay,
+  postedLabel,
+  todayInNairobi,
+} from "@/modules/jobs/jobs.rules";
 import { getJob, toJobInput } from "@/modules/jobs/jobs.service";
 import { channelPost } from "@/modules/jobs/jobs.share";
 import { posterUrl } from "@/modules/jobs/poster.service";
@@ -41,9 +49,34 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
   );
   const links = { job: `${env.APP_URL}/jobs/${job.slug}`, services: `${env.APP_URL}/services` };
 
+  // Just published: its own page, with the post for the WhatsApp channel (the editor is a click away)
+  if (saved === "published" && status === "published") {
+    const closesDay = closingDay(input.deadline, postedDay, keptOpenDay);
+    return (
+      <PublishedView
+        jobId={job.id}
+        title={input.title}
+        company={input.company}
+        closes={
+          input.openEnded
+            ? `Open until filled, comes off on ${formatDay(closesDay)}`
+            : `Closes ${formatDay(closesDay)} (${daysLeftText(closesDay, today)})`
+        }
+        publicUrl={links.job}
+        posterUrl={poster}
+        channelPost={channelPost(input, links)}
+      />
+    );
+  }
+
   return (
     <>
-      {saved === "published" && <PublishedNotice channelPost={channelPost(input, links)} />}
+      {saved === "updated" && (
+        <p className="saved-line" role="status">
+          <Icon name="check" size={16} />
+          Changes saved. The website shows them now.
+        </p>
+      )}
       {saved === "draft" && <p className="notice">Saved as a draft. It isn&apos;t on the website yet.</p>}
       {reopen && status === "expired" && (
         <p className="notice">

@@ -8252,3 +8252,172 @@ a.iflag {
     align-items: flex-start;
   }
 }
+
+/* ---------- Job just published (2026-12-02) ---------- */
+.admin-main:has(.published-view) .admin-top h1 {
+  display: none;
+}
+.admin-main:has(.published-view) .admin-top {
+  padding-bottom: 8px;
+}
+.published-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.published-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--good-soft);
+  color: #15803d;
+}
+.published-kicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #15803d;
+}
+.published-head h1 {
+  margin: 2px 0 0;
+  font: 500 32px/1.15 var(--serif);
+  letter-spacing: -0.015em;
+}
+.published-sub {
+  margin: 4px 0 0;
+  color: var(--text-2);
+}
+.published-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.published-post {
+  overflow: hidden;
+}
+.published-post-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.published-post-head h2 {
+  margin: 0;
+  font: 500 20px/1.2 var(--serif);
+}
+.published-post-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.published-post-head .btn {
+  height: 40px;
+  padding: 0 18px;
+}
+/* The message as it will look in the channel: a chat bubble on a soft backdrop */
+.wa-screen {
+  padding: 32px 24px;
+  background: #efe9df;
+}
+.wa-bubble {
+  position: relative;
+  max-width: 560px;
+  padding: 12px 14px 14px;
+  border-radius: 0 10px 10px 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 1px rgba(28, 27, 25, 0.1);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.wa-bubble::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -8px;
+  border-top: 10px solid #ffffff;
+  border-left: 8px solid transparent;
+}
+.wa-line {
+  display: block;
+  min-height: 1.5em;
+}
+.wa-line b {
+  font-weight: 600;
+}
+.wa-link {
+  color: #027eb5;
+}
+.published-side {
+  display: grid;
+  gap: 16px;
+}
+.published-poster {
+  padding: 8px;
+}
+.published-poster img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: var(--bg-alt);
+}
+.published-next {
+  display: grid;
+  padding: 6px;
+}
+.published-next a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+.published-next a:hover {
+  background: var(--bg-alt);
+}
+.published-next svg {
+  color: var(--text-2);
+}
+
+/* A live job saved again */
+.saved-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--good-soft);
+  color: #15803d;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (max-width: 1000px) {
+  .published-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .published-post-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .published-head h1 {
+    font-size: 24px;
+  }
+}

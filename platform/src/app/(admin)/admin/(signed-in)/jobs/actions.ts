@@ -36,7 +36,9 @@ export async function saveJobAction(jobId: string | null, _previous: JobFormStat
   if (logo && result.companyId) await saveCompanyLogo(member, result.companyId, logo);
   // The public jobs board shows the change straight away
   updateTag(jobsTag(member.tenant.id));
-  redirect(`/admin/jobs/${result.id}?saved=${result.published ? "published" : "draft"}`);
+  // Just gone live: the "published" page with the channel post. A live job saved again: a short note.
+  const saved = !result.published ? "draft" : result.firstPublish ? "published" : "updated";
+  redirect(`/admin/jobs/${result.id}?saved=${saved}`);
 }
 
 export async function readPosterAction(form: FormData): Promise<ReadPosterResult> {

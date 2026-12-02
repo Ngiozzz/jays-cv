@@ -20,7 +20,8 @@ import {
 export type SaveIntent = "draft" | "publish";
 export type FieldErrors = Record<string, string>;
 export type SaveResult =
-  { ok: true; id: string; published: boolean; companyId: string | null } | { ok: false; fieldErrors: FieldErrors };
+  | { ok: true; id: string; published: boolean; firstPublish: boolean; companyId: string | null }
+  | { ok: false; fieldErrors: FieldErrors };
 
 const isoDay = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
@@ -141,7 +142,7 @@ export async function saveJob(
 
   if (existing) {
     await repo.updateJob(tenantId, existing.id, { ...columns(job), companyId, status, ...timing });
-    return { ok: true, id: existing.id, published: status === "PUBLISHED", companyId };
+    return { ok: true, id: existing.id, published: status === "PUBLISHED", firstPublish, companyId };
   }
   const base = slugify(job.title, job.company);
   const slug = uniqueSlug(base, await repo.findSlugsStartingWith(tenantId, base));
@@ -153,7 +154,7 @@ export async function saveJob(
     createdById: member.id,
     ...timing,
   });
-  return { ok: true, id: created.id, published: status === "PUBLISHED", companyId };
+  return { ok: true, id: created.id, published: status === "PUBLISHED", firstPublish, companyId };
 }
 
 // Publish or move back to drafts from the jobs list. Returns a problem to show, or null.
