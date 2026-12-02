@@ -9,7 +9,8 @@ export function dailyDigest(jobs: DigestJob[], today: string, siteUrl: string): 
   const lines = [`🔥 *NEW JOBS TODAY* (${formatDay(today)})`, ""];
   jobs.forEach((job, index) => {
     lines.push(
-      `${index + 1}. *${job.title}*: ${job.company}, ${job.location}`,
+      // "Not specified" says nothing to a job seeker, so it's left out
+      `${index + 1}. *${job.title}*: ${[job.company, job.location !== "Not specified" && job.location].filter(Boolean).join(", ")}`,
       `⏳ ${job.deadline ? `Deadline: ${formatDay(job.deadline)}` : "Open until filled"}`,
       `👉 ${siteUrl}/jobs/${job.slug}`,
       "",

@@ -9140,3 +9140,13 @@ a.iflag {
   display: grid;
   gap: 8px;
 }
+
+/* Bulk post: "Where are they from?" sits on one line with its box */
+.bulk-add-line .intake-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}

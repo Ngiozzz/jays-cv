@@ -25,3 +25,20 @@ describe("dailyDigest", () => {
     expect(dailyDigest([], "2026-10-12", site)).toBe("");
   });
 });
+
+it("a location the poster didn't give is left out of the channel post", () => {
+  const post = dailyDigest(
+    [
+      {
+        title: "Mechanical Engineer",
+        company: "Howard Humphreys",
+        location: "Not specified",
+        deadline: null,
+        slug: "m",
+      },
+    ],
+    "2026-12-02",
+    "https://example.com",
+  );
+  expect(post).toContain("*Mechanical Engineer*: Howard Humphreys\n");
+});
