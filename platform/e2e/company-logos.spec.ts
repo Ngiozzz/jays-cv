@@ -15,6 +15,7 @@ test("a logo added while posting shows on the website and is remembered for the 
   await signInAs(context, "OWNER", "Jay Test");
   // Wait until the form is interactive before choosing files
   await page.goto("/admin/jobs/new", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Type the job in yourself" }).click();
   await page.getByLabel("Job title").fill(title);
   await page.getByLabel("Company").fill(company);
   await page.getByLabel("Location").fill("Nairobi");
@@ -23,7 +24,7 @@ test("a logo added while posting shows on the website and is remembered for the 
   await page.getByLabel("Logo image").setInputFiles("e2e/fixtures/poster.png");
   await expect(page.getByText("New logo: saved with the job")).toBeVisible();
   await page.getByRole("button", { name: "Publish job" }).click();
-  await expect(page.getByRole("heading", { name: "Job published" })).toBeVisible();
+  await expect(page.getByText("Live on the website now")).toBeVisible();
 
   // On the jobs board, the card shows the logo instead of initials
   await page.goto("/jobs");
@@ -33,6 +34,7 @@ test("a logo added while posting shows on the website and is remembered for the 
   // A new job for the same company picks the saved logo up by itself
   // Wait until the form is interactive before choosing files
   await page.goto("/admin/jobs/new", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Type the job in yourself" }).click();
   await page.getByLabel("Company").fill(company.toUpperCase());
   await expect(page.getByText(`Saved logo for ${company}.`)).toBeVisible();
 

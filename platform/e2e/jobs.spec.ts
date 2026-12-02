@@ -12,15 +12,17 @@ const title = `Test Accountant ${Date.now()}`;
 test("post a job: missing details are flagged, then it publishes and can be managed", async ({ page, context }) => {
   await signInAs(context, "OWNER", "Jay Test");
   await page.goto("/admin/jobs/new");
+  await page.getByRole("button", { name: "Type the job in yourself" }).click();
 
   // Publishing with only a title lists what's missing, and keeps what was typed
   await page.getByLabel("Job title").fill(title);
   await page.getByRole("button", { name: "Publish job" }).click();
-  await expect(page.getByText("Please fix the highlighted fields.")).toBeVisible();
+  await expect(page.getByText("Please fix the highlighted fields")).toBeVisible();
   await expect(page.getByText("Add the company")).toBeVisible();
   await expect(page.getByLabel("Job title")).toHaveValue(title);
 
-  // Fill in the rest; the live preview follows
+  // Fill in the rest; "On the website" beside the poster follows
+  await page.getByRole("button", { name: "On the website" }).click();
   await page.getByLabel("Company").fill("Savanna Foods");
   await page.getByLabel("Location").fill("Nairobi");
   await expect(page.locator(".job-card")).toContainText("Savanna Foods");
@@ -29,9 +31,9 @@ test("post a job: missing details are flagged, then it publishes and can be mana
   await page.getByRole("button", { name: "Publish job" }).click();
 
   // Published: the WhatsApp channel post is ready to copy
-  await expect(page.getByRole("heading", { name: "Job published" })).toBeVisible();
-  await expect(page.getByLabel("WhatsApp channel post")).toHaveValue(/SAVANNA FOODS|Savanna Foods/);
-  await expect(page.getByLabel("WhatsApp channel post")).toHaveValue(/jobs@savanna\.example/);
+  await expect(page.getByText("Live on the website now")).toBeVisible();
+  await expect(page.locator(".wa-bubble")).toContainText(/SAVANNA FOODS|Savanna Foods/);
+  await expect(page.locator(".wa-bubble")).toContainText("jobs@savanna.example");
 
   // In the list, under Published
   await page.goto("/admin/jobs?status=published");

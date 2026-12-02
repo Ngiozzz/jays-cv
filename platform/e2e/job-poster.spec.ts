@@ -12,11 +12,10 @@ test("a poster is read into the form, highlighted, and saved with the job", asyn
   // Wait until the form is interactive before choosing files
   await page.goto("/admin/jobs/new", { waitUntil: "networkidle" });
 
+  // The poster is read as soon as it's chosen, and shows large beside the form
   await page.getByLabel("Upload job poster").setInputFiles("e2e/fixtures/poster.png");
   await expect(page.getByAltText("Job poster")).toBeVisible();
-
-  await page.getByRole("button", { name: "Read poster & fill in details" }).click();
-  await expect(page.getByRole("status")).toContainText("Pretend mode");
+  await expect(page.locator(".ai-card")).toContainText("Pretend mode");
   await expect(page.getByLabel("Company")).toHaveValue("Kilimall");
   await expect(page.getByLabel("Company")).toHaveClass(/ai-filled/);
 
@@ -26,15 +25,15 @@ test("a poster is read into the form, highlighted, and saved with the job", asyn
   await expect(page.getByLabel("Job title")).not.toHaveClass(/ai-filled/);
 
   await page.getByRole("button", { name: "Publish job" }).click();
-  await expect(page.getByRole("heading", { name: "Job published" })).toBeVisible();
+  await expect(page.getByText("Live on the website now")).toBeVisible();
 
-  // The saved poster shows on the job's page and loads
-  // The stored poster (not the preview made in the browser before saving)
-  const poster = page.locator('img[alt="Job poster"]:not([src^="blob:"])');
+  // The stored poster shows on the published page and loads (not the preview made before saving)
+  const poster = page.locator('img[alt="The job poster"]:not([src^="blob:"])');
   await expect(poster).toBeVisible();
   expect(await poster.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
+  await page.getByRole("link", { name: "Edit this job" }).click();
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Delete job" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page).toHaveURL(/deleted=1/);
 });

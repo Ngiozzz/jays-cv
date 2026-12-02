@@ -8,11 +8,15 @@ type Props = {
   url: string | null;
   // How the job shows on the website, behind the "On the website" switch
   site: ReactNode;
+  // While the AI reads the poster, a light line moves down it
+  scanning?: boolean;
+  // Post a job: a job that isn't saved yet
+  isNew?: boolean;
 };
 
-// Edit job: the poster, large beside the form the whole time, so every field can be checked against it.
+// Post a job and Edit job: the poster, large beside the form the whole time, so every field can be checked against it.
 // Click it to see it full size. Replace and Read with AI use the poster section further down the form.
-export function PosterPanel({ url, site }: Props) {
+export function PosterPanel({ url, site, scanning = false, isNew = false }: Props) {
   const [pane, setPane] = useState<"poster" | "site">("poster");
   const [big, setBig] = useState(false);
 
@@ -48,7 +52,7 @@ export function PosterPanel({ url, site }: Props) {
         <>
           <button
             type="button"
-            className="poster-big"
+            className={scanning ? "poster-big scan" : "poster-big"}
             onClick={() => setBig(true)}
             aria-label="See the poster full size"
           >
@@ -68,7 +72,7 @@ export function PosterPanel({ url, site }: Props) {
       ) : (
         <div className="poster-none">
           <Icon name="image" />
-          <p>No poster saved with this job</p>
+          <p>{isNew ? "No poster with this job" : "No poster saved with this job"}</p>
           <button type="button" className="btn btn-ghost btn-sm" onClick={choose}>
             Add the poster
           </button>

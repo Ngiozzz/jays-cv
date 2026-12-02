@@ -11,6 +11,7 @@ const title = `Board Test Accountant ${Date.now()}`;
 
 async function publishJob(page: Page) {
   await page.goto("/admin/jobs/new");
+  await page.getByRole("button", { name: "Type the job in yourself" }).click();
   await page.getByLabel("Job title").fill(title);
   await page.getByLabel("Company").fill("Savanna Foods");
   await page.getByLabel("Location").fill("Kisumu");
@@ -19,7 +20,7 @@ async function publishJob(page: Page) {
   await page.getByLabel("Open until filled").check();
   await page.getByLabel("Send applications to").fill("jobs@savanna.example");
   await page.getByRole("button", { name: "Publish job" }).click();
-  await expect(page.getByRole("heading", { name: "Job published" })).toBeVisible();
+  await expect(page.getByText("Live on the website now")).toBeVisible();
 }
 
 test("a published job appears on the website, and leaves it when unpublished", async ({ page, context }) => {

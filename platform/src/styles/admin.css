@@ -9199,3 +9199,321 @@ a.iflag {
 .fold .bulk-none {
   padding: 20px;
 }
+
+/* ---------- Post a job (2026-12-02 redesign) ---------- */
+.editor-bar h1.is-placeholder {
+  color: var(--muted);
+}
+.editor-todo {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.post-layout.is-start .post-form {
+  grid-column: 1 / -1;
+}
+
+/* Start: one clear way in */
+.post-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+  margin-top: 20px;
+}
+.post-start-main {
+  padding: 28px;
+}
+.post-start-main h2 {
+  margin: 0;
+  font: 500 24px/1.2 var(--serif);
+}
+.post-start-main > p {
+  margin: 6px 0 20px;
+  color: var(--text-2);
+}
+.post-drop {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  border: 1.5px dashed var(--gold-border);
+  border-radius: 14px;
+  background: #fffdf8;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.post-drop:hover,
+.post-drop.is-over {
+  border-color: var(--gold);
+  background: var(--primary-soft);
+}
+.post-drop-ic {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--gold-text);
+}
+.post-drop-ic svg {
+  width: 26px;
+  height: 26px;
+}
+.post-drop strong {
+  font: 500 18px/1.3 var(--serif);
+}
+.post-drop small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.post-drop .btn {
+  margin-top: 6px;
+  pointer-events: none;
+}
+.post-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.post-or::before,
+.post-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.post-type-it {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+.post-how {
+  padding: 20px;
+}
+.post-how h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.post-how ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.post-how li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.post-how li b {
+  display: block;
+  font-weight: 500;
+  color: var(--text);
+}
+.post-how .n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-alt);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.post-how-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The AI's work, above the form */
+.ai-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+}
+.ai-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.ai-card-head svg {
+  width: 18px;
+  height: 18px;
+  color: var(--gold-text);
+}
+.ai-card-head .ai-card-ok {
+  color: #15803d;
+}
+.ai-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.ai-card-time,
+.ai-card-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ai-card-time {
+  margin-left: auto;
+}
+.ai-card-act {
+  margin-left: auto;
+}
+.ai-card-bar {
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--line-strong);
+}
+.ai-card-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.4s linear;
+}
+.ai-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ai-steps li.is-done {
+  color: var(--text-2);
+}
+.ai-steps li.is-now {
+  font-weight: 500;
+  color: var(--text);
+}
+.ai-step-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.is-done .ai-step-dot {
+  background: #15803d;
+  box-shadow: none;
+  color: #fff;
+}
+.is-now .ai-step-dot {
+  box-shadow: none;
+}
+.ai-card .caption-field {
+  margin: 0;
+}
+.ai-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ai-card-caption > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.ai-card-caption[open] > summary {
+  margin-bottom: 10px;
+}
+.ai-card-caption .ai-card-row {
+  margin-top: 10px;
+}
+.ai-card .poster-jobs {
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  background: var(--primary-soft);
+  font-size: 13px;
+}
+.ai-card .poster-jobs b {
+  font-weight: 500;
+}
+.poster-jobs-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.poster-jobs-picks .poster-job {
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: 15px;
+  background: var(--card);
+}
+.poster-jobs-picks .poster-job.is-sel {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+.poster-jobs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+.poster-jobs-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+/* While the AI reads, the form waits in grey */
+.post-fields.is-ai-reading input:not([type="checkbox"]):not([type="radio"]),
+.post-fields.is-ai-reading textarea,
+.post-fields.is-ai-reading select,
+.post-fields.is-ai-reading .date-tile {
+  border-color: transparent !important;
+  color: transparent !important;
+  background: linear-gradient(90deg, #efedea 0%, #f7f6f4 40%, #efedea 80%) !important;
+  background-size: 200% 100% !important;
+  box-shadow: none !important;
+  animation: bulk-shimmer 1.3s linear infinite;
+  pointer-events: none;
+}
+.post-fields.is-ai-reading ::placeholder,
+.post-fields.is-ai-reading .date-tile * {
+  color: transparent !important;
+}
+.poster-big.scan {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .post-start {
+    grid-template-columns: 1fr;
+  }
+}

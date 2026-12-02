@@ -2,7 +2,7 @@
 
 import { Icon } from "@/components/icons/Icon";
 import { PointsField } from "@/components/admin/jobs/PointsEditor";
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { deleteJobAction, saveJobAction } from "@/app/(admin)/admin/(signed-in)/jobs/actions";
 import { JobCard } from "@/components/jobs/JobCard";
 import type { LinkResult } from "@/modules/ai/links";
@@ -67,9 +67,14 @@ type Props = {
 
 export function JobEditor(props: Props) {
   const { jobId, initial, status, today, posterUrl, aiPretend, companies, autoCloseDay } = props;
-  // Editing a job that exists: Save stays at the top, the deadline comes first and the poster is shown
-  // large beside the form. Post a job keeps its numbered steps.
+  // Post a job and Edit job share one layout: Save stays at the top and the poster is shown large beside
+  // the form. Edit job puts the deadline first; Post a job starts on "Start with the poster".
   const editing = jobId !== null;
+  // Post a job shows the form once there's a poster, or "Type the job in yourself" was pressed (a job
+  // copied from another one starts with the form)
+  const [started, setStarted] = useState(editing || Boolean(initial.title));
+  // While the AI reads the poster, the form shows grey placeholders
+  const [aiReading, setAiReading] = useState(false);
   const [state, save, saving] = useActionState(saveJobAction.bind(null, jobId), null);
   const [values, setValues] = useState(initial);
   const [live, setLive] = useState(initial);
@@ -138,29 +143,68 @@ export function JobEditor(props: Props) {
   );
   const posterSection = (
     <PosterSection
+      mode={editing ? "edit" : "new"}
       existingUrl={posterUrl}
       error={errors.poster}
       aiPretend={aiPretend}
       onRead={fillFromPoster}
       onClear={() => setUnsure(null)}
-      onPoster={editing ? setPoster : undefined}
+      onPoster={(url) => {
+        setPoster(url);
+        if (url) setStarted(true);
+      }}
+      started={started}
+      onStart={() => {
+        setStarted(true);
+        requestAnimationFrame(() => document.getElementById("f-title")?.focus());
+      }}
+      onReading={setAiReading}
     />
   );
+  // What still has to be filled in before publishing, for the bar at the top
+  const toDo = sectionStates(live, editing).filter((item) => item.required && !item.ok).length;
   const hasErrors = Object.keys(errors).length > 0;
   const deadline = (
-    <DeadlineSection
-      n={editing ? null : 4}
+    <DeadlineSection initial={values} live={live} today={today} autoCloseDay={autoCloseDay} error={errors.deadline} />
+  );
+
+  const apply = (
+    <section className="form-section" id="f-apply">
+      <h2>How to apply</h2>
+      <p className="hint">Choose how the employer wants applications. Only the fields you need will show.</p>
+      <ApplyFields initial={values.apply} method={live.apply.method} errors={errors} />
+      <div className="fgrid">
+        <FormField
+          id="f-source"
+          label="Where did you find this advert?"
+          full
+          hint="Shown on the job page so readers can see the original source."
+        >
+          <input
+            type="text"
+            id="f-source"
+            name="source"
+            defaultValue={values.source}
+            placeholder="e.g. Company's LinkedIn page"
+          />
+        </FormField>
+      </div>
+    </section>
+  );
+  const basics = (
+    <BasicsSection
       initial={values}
-      live={live}
-      today={today}
-      autoCloseDay={autoCloseDay}
-      error={errors.deadline}
+      errors={errors}
+      company={live.company}
+      companies={companies}
+      placeUnsure={Boolean(unsure?.includes("location"))}
     />
   );
+  const details = <DetailsSection initial={values} />;
 
   return (
     <form
-      className={editing ? "post-layout is-editing" : "post-layout"}
+      className={started ? "post-layout is-editing" : "post-layout is-editing is-start"}
       noValidate
       onSubmit={submit}
       onInput={(e) => {
@@ -172,137 +216,109 @@ export function JobEditor(props: Props) {
         readForm(e.currentTarget);
       }}
     >
-      {editing && (
-        <>
-          <div className="editor-bar">
-            <h1>{live.title || "Untitled job"}</h1>
-            <div className="editor-bar-acts">
-              {hasErrors ? (
-                <span className="editor-errors" role="alert">
-                  Please fix the highlighted fields
-                </span>
-              ) : (
-                dirty && <span className="editor-unsaved">Unsaved changes</span>
-              )}
-              {dirty && (
-                <button type="button" className="btn btn-quiet" onClick={() => window.location.reload()}>
-                  Discard
-                </button>
-              )}
-              <button type="submit" name="intent" value="draft" className="btn btn-ghost" disabled={saving}>
-                {status === "draft" ? "Save as draft" : "Move to drafts"}
-              </button>
-              <button type="submit" name="intent" value="publish" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving…" : status === "published" ? "Save changes" : "Publish job"}
-              </button>
-            </div>
-          </div>
-          <p className="editor-status">
-            <JobStatusPill status={status} />
-            {props.postedText && <span>{props.postedText}</span>}
-            {live.company && <span>{live.company}</span>}
-            {props.publicUrl && status !== "draft" && (
-              <a href={props.publicUrl} target="_blank" rel="noreferrer">
-                View on the website
-                <Icon name="link" size={14} />
-              </a>
+      <div className="editor-bar">
+        <h1 className={editing || live.title ? undefined : "is-placeholder"}>
+          {live.title || (editing ? "Untitled job" : "Post a job")}
+        </h1>
+        {started && (
+          <div className="editor-bar-acts">
+            {hasErrors ? (
+              <span className="editor-errors" role="alert">
+                Please fix the highlighted fields
+              </span>
+            ) : editing ? (
+              dirty && <span className="editor-unsaved">Unsaved changes</span>
+            ) : (
+              <span className="editor-todo">
+                {toDo ? `${toDo} part${toDo > 1 ? "s" : ""} to fill in before publishing` : "Ready to publish"}
+              </span>
             )}
-          </p>
-        </>
+            {editing && dirty && (
+              <button type="button" className="btn btn-quiet" onClick={() => window.location.reload()}>
+                Discard
+              </button>
+            )}
+            <button
+              type="submit"
+              name="intent"
+              value="draft"
+              className={editing ? "btn btn-ghost" : "btn btn-quiet"}
+              disabled={saving || aiReading}
+            >
+              {editing && status !== "draft" ? "Move to drafts" : "Save as draft"}
+            </button>
+            <button
+              type="submit"
+              name="intent"
+              value="publish"
+              className="btn btn-primary"
+              disabled={saving || aiReading}
+            >
+              {saving && <span className="spin" aria-hidden="true" />}
+              {saving ? "Saving…" : editing && status === "published" ? "Save changes" : "Publish job"}
+            </button>
+          </div>
+        )}
+      </div>
+      {editing && (
+        <p className="editor-status">
+          <JobStatusPill status={status} />
+          {props.postedText && <span>{props.postedText}</span>}
+          {live.company && <span>{live.company}</span>}
+          {props.publicUrl && status !== "draft" && (
+            <a href={props.publicUrl} target="_blank" rel="noreferrer">
+              View on the website
+              <Icon name="link" size={14} />
+            </a>
+          )}
+        </p>
       )}
 
       <div className="post-form">
+        {/* Always in the same place, so a poster being read isn't lost when the form appears */}
         {!editing && posterSection}
-        {unsure && (
+        {started && unsure && !aiReading && (
           <AiReport report={readingReport(live, unsure)} links={links} idOf={(key) => FIELD_IDS[key] ?? `f-${key}`} />
         )}
-        <div ref={fields} key={fillCount} className="post-fields">
-          {editing && deadline}
-          <BasicsSection
-            n={editing ? null : 2}
-            initial={values}
-            errors={errors}
-            company={live.company}
-            companies={companies}
-            placeUnsure={Boolean(unsure?.includes("location"))}
-          />
-          <DetailsSection n={editing ? null : 3} initial={values} />
-          {!editing && deadline}
-          <section className="form-section" id="f-apply">
-            <SectionTitle n={editing ? null : 5}>How to apply</SectionTitle>
-            <p className="hint">Choose how the employer wants applications. Only the fields you need will show.</p>
-            <ApplyFields initial={values.apply} method={live.apply.method} errors={errors} />
-            <div className="fgrid">
-              <FormField
-                id="f-source"
-                label="Where did you find this advert?"
-                full
-                hint="Shown on the job page so readers can see the original source."
-              >
-                <input
-                  type="text"
-                  id="f-source"
-                  name="source"
-                  defaultValue={values.source}
-                  placeholder="e.g. Company's LinkedIn page"
-                />
-              </FormField>
-            </div>
-          </section>
-        </div>
+        {started && (
+          <div
+            ref={fields}
+            key={fillCount}
+            className={aiReading ? "post-fields is-ai-reading" : "post-fields"}
+            aria-busy={aiReading}
+          >
+            {editing ? (
+              <>
+                {deadline}
+                {basics}
+                {details}
+                {apply}
+              </>
+            ) : (
+              <>
+                {basics}
+                {deadline}
+                {apply}
+                {details}
+              </>
+            )}
+          </div>
+        )}
         {editing && posterSection}
         {editing && jobId && <DeleteJob jobId={jobId} title={initial.title} />}
       </div>
 
-      <aside className="post-aside">
-        {editing ? (
-          <>
-            <SectionIndex job={live} />
-            <PosterPanel url={poster} site={site} />
-          </>
-        ) : (
-          <>
-            <section className="panel panel-body">
-              <p className="preview-label">Live preview</p>
-              {site}
-            </section>
-            <Checklist job={live} />
-            <section className="panel panel-body publish-box">
-              <div className="publish-meta">
-                <span>Status</span>
-                <JobStatusPill status={status} />
-              </div>
-              {hasErrors && (
-                <p className="field-error" role="alert">
-                  Please fix the highlighted fields.
-                </p>
-              )}
-              <button type="submit" name="intent" value="publish" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving…" : "Publish job"}
-              </button>
-              <button type="submit" name="intent" value="draft" className="btn btn-ghost" disabled={saving}>
-                Save as draft
-              </button>
-            </section>
-          </>
-        )}
-      </aside>
+      {started && (
+        <aside className="post-aside">
+          <SectionIndex job={live} editing={editing} />
+          <PosterPanel url={poster} site={site} scanning={aiReading} isNew={!editing} />
+        </aside>
+      )}
     </form>
   );
 }
 
-// A section's heading; Post a job numbers its steps, Edit job doesn't
-function SectionTitle({ n, children }: { n: number | null; children: ReactNode }) {
-  return (
-    <h2>
-      {n !== null && <span className="n">{n}</span>}
-      {children}
-    </h2>
-  );
-}
-
 type BasicsProps = {
-  n: number | null;
   initial: JobInput;
   errors: Record<string, string>;
   company: string;
@@ -310,7 +326,7 @@ type BasicsProps = {
   placeUnsure: boolean;
 };
 
-function BasicsSection({ n, initial, errors, company, companies, placeUnsure }: BasicsProps) {
+function BasicsSection({ initial, errors, company, companies, placeUnsure }: BasicsProps) {
   const [place, setPlace] = useState<JobPlace>({
     counties: initial.counties,
     town: initial.town,
@@ -318,7 +334,7 @@ function BasicsSection({ n, initial, errors, company, companies, placeUnsure }: 
   });
   return (
     <section className="form-section" id="f-sec-job">
-      <SectionTitle n={n}>The job</SectionTitle>
+      <h2>The job</h2>
       <p className="hint">What it is, who&apos;s hiring and where.</p>
       <div className="fgrid">
         <FormField id="f-title" label="Job title" required full error={errors.title}>
@@ -392,10 +408,10 @@ function BasicsSection({ n, initial, errors, company, companies, placeUnsure }: 
   );
 }
 
-function DetailsSection({ n, initial }: { n: number | null; initial: JobInput }) {
+function DetailsSection({ initial }: { initial: JobInput }) {
   return (
     <section className="form-section" id="f-sec-details">
-      <SectionTitle n={n}>Details</SectionTitle>
+      <h2>Details</h2>
       <p className="hint">
         Written text helps people find the job on Google. One point per row: Enter adds the next, and a pasted list
         splits into points.
@@ -448,7 +464,6 @@ function DetailsSection({ n, initial }: { n: number | null; initial: JobInput })
 }
 
 type DeadlineProps = {
-  n: number | null;
   initial: JobInput;
   live: JobInput;
   today: string;
@@ -469,7 +484,7 @@ const leftText = (days: number) =>
   days < 0 ? "Already closed" : days === 0 ? "Closes today" : days === 1 ? "1 day left" : `${days} days left`;
 
 // The deadline: the day shown large with the days left, and quick ways to push it back
-function DeadlineSection({ n, initial, live, today, autoCloseDay, error }: DeadlineProps) {
+function DeadlineSection({ initial, live, today, autoCloseDay, error }: DeadlineProps) {
   const input = useRef<HTMLInputElement>(null);
   const openEnded = live.openEnded;
   const day = openEnded ? autoCloseDay : live.deadline;
@@ -488,7 +503,7 @@ function DeadlineSection({ n, initial, live, today, autoCloseDay, error }: Deadl
 
   return (
     <section className="form-section" id="f-sec-deadline">
-      <SectionTitle n={n}>Deadline</SectionTitle>
+      <h2>Deadline</h2>
       <p className="hint">The job comes off the website by itself after this day.</p>
       <div className="deadline-card">
         <div className={`date-tile${openEnded ? " is-open" : urgent ? " is-urgent" : ""}`} aria-hidden="true">
@@ -556,26 +571,42 @@ function DeadlineSection({ n, initial, live, today, autoCloseDay, error }: Deadl
   );
 }
 
-const SECTION_IDS = ["f-sec-deadline", "f-sec-job", "f-sec-details", "f-apply"];
-
-// Edit job: the sections, each with whether it's done, to jump between them
-function SectionIndex({ job }: { job: JobInput }) {
+// Each part of the form and whether it's done. Details are optional; the rest must be done to publish.
+function sectionStates(job: JobInput, editing: boolean) {
   const problems = job.title ? publishProblems(job).map((p) => p.path) : ["title"];
   const missing = (...paths: string[]) => paths.some((path) => problems.some((p) => p.startsWith(path)));
   const details = Boolean(job.summary || job.responsibilities.length || job.requirements.length);
-  const items = [
-    { id: SECTION_IDS[0], label: "Deadline", ok: !missing("deadline"), note: job.openEnded ? "Open" : "Set" },
-    { id: SECTION_IDS[1], label: "The job", ok: !missing("title", "company", "location"), note: "Done" },
-    { id: SECTION_IDS[2], label: "Details", ok: details, note: "Done", empty: "Nothing written yet" },
-    { id: SECTION_IDS[3], label: "How to apply", ok: !missing("apply"), note: "Done" },
-  ];
-  const [current, setCurrent] = useState(SECTION_IDS[0]);
+  const deadline = {
+    id: "f-sec-deadline",
+    label: "Deadline",
+    ok: !missing("deadline"),
+    note: job.openEnded ? "Open" : "Set",
+    required: true,
+  };
+  const basics = {
+    id: "f-sec-job",
+    label: "The job",
+    ok: !missing("title", "company", "location"),
+    note: "Done",
+    required: true,
+  };
+  const about = { id: "f-sec-details", label: "Details", ok: details, note: "Done", required: false };
+  const apply = { id: "f-apply", label: "How to apply", ok: !missing("apply"), note: "Done", required: true };
+  return editing ? [deadline, basics, about, apply] : [basics, deadline, apply, about];
+}
+
+// The sections, each with whether it's done, to jump between them
+function SectionIndex({ job, editing }: { job: JobInput; editing: boolean }) {
+  const items = sectionStates(job, editing);
+  const ids = items.map((item) => item.id).join(" ");
+  const [current, setCurrent] = useState(items[0].id);
 
   // The section on screen is marked as you scroll
   useEffect(() => {
+    const list = ids.split(" ");
     const onScroll = () => {
-      let on = SECTION_IDS[0];
-      for (const id of SECTION_IDS) {
+      let on = list[0];
+      for (const id of list) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top < 200) on = id;
       }
@@ -583,7 +614,7 @@ function SectionIndex({ job }: { job: JobInput }) {
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [ids]);
 
   return (
     <nav className="panel section-index" aria-label="Sections">
@@ -591,33 +622,12 @@ function SectionIndex({ job }: { job: JobInput }) {
         <a key={item.id} href={`#${item.id}`} className={item.id === current ? "is-on" : undefined}>
           <span className={item.ok ? "dot ok" : "dot"} aria-hidden="true" />
           {item.label}
-          <span className={item.ok ? "state ok" : "state"}>{item.ok ? item.note : (item.empty ?? "Missing")}</span>
+          <span className={item.ok ? "state ok" : "state"}>
+            {item.ok ? item.note : item.required ? "To do" : "Optional"}
+          </span>
         </a>
       ))}
     </nav>
-  );
-}
-
-function Checklist({ job }: { job: JobInput }) {
-  const problems = job.title ? publishProblems(job).map((p) => p.path) : ["title"];
-  const missing = (...paths: string[]) => paths.some((path) => problems.some((p) => p.startsWith(path)));
-  const items = [
-    { label: "Title, company & location", ok: !missing("title", "company", "location") },
-    { label: "Job details", ok: Boolean(job.summary || job.responsibilities.length || job.requirements.length) },
-    { label: "Deadline", ok: !missing("deadline") },
-    { label: "How to apply", ok: !missing("apply") },
-  ];
-  return (
-    <section className="panel panel-body">
-      <p className="preview-label">Ready to publish?</p>
-      <ul className="checklist">
-        {items.map((item) => (
-          <li key={item.label} className={item.ok ? "ok" : undefined}>
-            {item.label}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
