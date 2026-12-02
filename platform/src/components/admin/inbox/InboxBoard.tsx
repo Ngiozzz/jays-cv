@@ -683,7 +683,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                   )}
                   <div className="sel-acts">
                     <details className="row-menu sel-discard" ref={discardMenu}>
-                      <summary className={bulk || busy ? "sel-btn is-off" : "sel-btn"}>
+                      <summary className={bulk || busy ? "btn btn-ghost btn-sm is-off" : "btn btn-ghost btn-sm"}>
                         {bulk?.verb === "Discarding" ? (
                           <span className="spin" aria-hidden="true" />
                         ) : (
@@ -709,7 +709,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                     </details>
                     <button
                       type="button"
-                      className="sel-btn sel-publish"
+                      className="btn btn-primary btn-sm"
                       onClick={publishPicked}
                       disabled={Boolean(bulk) || busy}
                     >
