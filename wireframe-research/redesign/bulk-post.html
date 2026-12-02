@@ -82,11 +82,60 @@
   .drop h2 { margin: 0; font: 500 18px/1.3 var(--serif); }
   .drop p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
   .drop-acts { display: flex; gap: 8px; }
-  .reading { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .reading-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px; border-radius: 8px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: 13px; color: var(--text-2); }
-  .reading-chip .mini { width: 20px; height: 24px; border-radius: 3px; }
-  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold-border); border-top-color: var(--gold); animation: spin 0.9s linear infinite; }
+  .spin { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--gold-border); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
+  .btn-primary .spin { border-color: rgba(255, 255, 255, 0.3); border-top-color: #fff; }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* The AI reading: one card per poster, with what it's doing right now */
+  .ai-reading { margin-top: 16px; padding: 16px 20px; }
+  .ai-reading-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .ai-reading-head h3 { margin: 0; font-size: 14px; font-weight: 500; }
+  .ai-reading-head small { color: var(--muted); font-size: 13px; }
+  .ai-reading-head .tokens { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .r-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .r-card { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; padding: 12px; border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); animation: pop-in 0.3s var(--ease) both; }
+  .r-card.leaving { animation: pop-out 0.35s var(--ease) both; }
+  .r-card .thumb { width: 56px; height: 70px; }
+  .r-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-stage { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--text-2); min-height: 20px; }
+  .r-stage span { animation: fade-up 0.25s var(--ease) both; }
+  .r-steps { display: flex; gap: 4px; margin-top: 10px; }
+  .r-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line-strong); overflow: hidden; position: relative; }
+  .r-steps i.done { background: var(--gold); }
+  .r-steps i.now::after { content: ""; position: absolute; inset: 0; background: var(--gold); transform-origin: left; animation: fill var(--d, 2s) linear both; }
+  .r-time { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .r-card.done-card .r-stage { color: var(--good); }
+  /* Scan line over a poster being read */
+  .scan { position: relative; overflow: hidden; }
+  .scan::before { content: ""; position: absolute; left: 0; right: 0; top: -30%; height: 30%; z-index: 1; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); animation: scan 1.6s var(--ease) infinite; }
+  @keyframes scan { to { top: 100%; } }
+  @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+  @keyframes pop-out { to { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes row-in { from { opacity: 0; transform: translateY(-8px); background: var(--gold-soft); } 60% { opacity: 1; background: var(--gold-soft); } }
+  .q-row.new { animation: row-in 1.4s var(--ease) both; }
+  .q-read { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ai-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; margin-left: 6px; border-radius: 5px; background: var(--gold-soft); color: var(--gold-text); font-size: 11px; font-weight: 500; vertical-align: 1px; }
+
+  /* Skeletons while the list loads */
+  .sk { border-radius: 6px; background: linear-gradient(90deg, #efedea 0%, #f7f6f4 40%, #efedea 80%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  .sk-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 180px 150px 120px; align-items: center; gap: 20px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .sk-row:last-child { border-bottom: 0; }
+  .sk-lines { display: grid; gap: 8px; }
+
+  /* Reading again inside the sheet: the fields shimmer while the AI works */
+  .fields { position: relative; }
+  .rereading .fields .input { color: transparent; background: linear-gradient(90deg, #efedea 0%, #f7f6f4 40%, #efedea 80%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; border-color: transparent; }
+  .rereading .fields .hint { visibility: hidden; }
+  .caption-box { display: grid; gap: 6px; padding: 14px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .caption-box textarea { width: 100%; min-height: 64px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-strong); resize: vertical; font: inherit; font-size: 13px; }
+  .caption-row { display: flex; align-items: center; gap: 10px; }
+  .caption-row small { color: var(--muted); font-size: 12px; }
+  .ai-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+  .ai-facts span { display: inline-flex; align-items: center; gap: 6px; }
+  .ai-facts .ok { color: var(--good); }
 
   /* 2. To check */
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 32px 0 12px; }
@@ -158,7 +207,7 @@
   .sheet-top h2 { margin: 0; font: 500 20px/1.2 var(--serif); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sheet-top .pos { font-size: 13px; color: var(--muted); }
   .sheet-body { display: grid; grid-template-columns: 440px minmax(0, 1fr); min-height: 0; }
-  .sheet-poster { padding: 20px; border-right: 1px solid var(--line); background: var(--bg-alt); overflow: auto; }
+  .sheet-poster { position: relative; padding: 20px; border-right: 1px solid var(--line); background: var(--bg-alt); overflow: auto; }
   .big-poster { aspect-ratio: 4 / 5; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px; text-align: center; color: #fff; box-shadow: 0 8px 24px rgba(28, 27, 25, 0.12); }
   .big-poster .bp-logo { font-size: 12px; font-weight: 600; opacity: 0.9; letter-spacing: 0.02em; }
   .big-poster .bp-h { font: 600 36px/1.05 var(--serif); }
@@ -238,11 +287,16 @@
           <h2>Drop today's posters here</h2>
           <p>Screenshots, photos or PDFs, as many as you like. You can also paste with Ctrl+V. The AI reads each one, and a poster with several jobs becomes several jobs</p>
         </span>
-        <span class="drop-acts"><span class="btn btn-primary">Choose files</span></span>
-        <input type="file" multiple hidden>
+        <span class="drop-acts"><span class="btn btn-primary" id="choose">Choose files</span></span>
       </label>
-      <div class="reading" id="reading">
-        <span class="reading-chip"><span class="mini p-green"></span><span class="spin" aria-hidden="true"></span>Reading KPLC poster…</span>
+      <div class="card ai-reading" id="ai-reading" hidden>
+        <div class="ai-reading-head">
+          <span class="spin" aria-hidden="true"></span>
+          <h3>The AI is reading <span id="r-count" class="num">2 posters</span></h3>
+          <small>Each joins the list below when it's done. You can keep checking jobs meanwhile</small>
+          <span class="tokens num" id="r-tokens">About 6 AI tokens</span>
+        </div>
+        <div class="r-cards" id="r-cards"></div>
       </div>
     </section>
 
@@ -253,7 +307,6 @@
         <div class="seg" role="group" aria-label="Show">
           <button aria-pressed="true" data-f="all">All <span class="c num">3</span></button>
           <button aria-pressed="false" data-f="flag">Needs a look <span class="c num">1</span></button>
-          <button aria-pressed="false" data-f="reading">Reading <span class="c num">1</span></button>
         </div>
       </div>
       <div class="card queue" id="queue"></div>
@@ -280,7 +333,7 @@
     <p class="discarded">17 discarded today · <a href="#">Show them</a> (you can bring one back)
       <button class="btn btn-sm btn-quiet keys-btn"><kbd>?</kbd> Keyboard keys</button></p>
 
-    <p class="note">Preview only, not the live admin. Published today uses the 12 real jobs from the test site. The 3 waiting to be checked and the poster being read are samples so you can try checking: click a row, then Approve and publish, Discard or Skip.</p>
+    <p class="note">Preview only, not the live admin. Published today uses the 12 real jobs from the test site. The jobs waiting to be checked are samples. Try it: click <b>Choose files</b> to watch two sample posters being read (one has two jobs on it), then open a row and press Approve and publish, Discard, Skip or Read again.</p>
   </main>
 </div>
 
@@ -332,7 +385,8 @@
     ["Barman", "Hotel Boulevard Nairobi, Nairobi County", "11 Dec 2026", "barman-hotel-boulevard-nairobi", "p-orange"],
     ["Waiter/Waitress", "Hotel Boulevard Nairobi, Nairobi County", "11 Dec 2026", "waiter-waitress-hotel-boulevard-nairobi", "p-orange"],
   ];
-  let filter = "all", open = -1, last = null;
+  let filter = "all", open = -1, last = null, loading = true, nextId = 10;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function drawQueue() {
     const list = queue.filter((q) => filter === "all" || (filter === "flag" && q.ai !== "ok"));
@@ -343,19 +397,70 @@
     document.querySelector('[data-go="share"]').className = "step " + (queue.length ? "" : "now");
     document.querySelector('[data-f="all"] .c').textContent = queue.length;
     document.querySelector('[data-f="flag"] .c').textContent = queue.filter((q) => q.ai !== "ok").length;
-    if (filter === "reading") {
-      $("queue").innerHTML = `<div class="empty"><span><b>1 poster being read.</b> It joins the list when the AI is done, in about 10 seconds</span></div>`;
+    if (loading) {
+      $("queue").innerHTML = [0, 1, 2].map(() => `<div class="sk-row"><div class="sk" style="width:72px;height:90px"></div><div class="sk-lines"><div class="sk" style="height:14px;width:55%"></div><div class="sk" style="height:12px;width:35%"></div></div><div class="sk-lines"><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:12px;width:45%"></div></div><div class="sk" style="height:14px;width:80%"></div><div class="sk" style="height:30px;width:110px"></div></div>`).join("");
       return;
     }
     $("queue").innerHTML = list.length ? list.map((q) => `
-      <div class="q-row" data-id="${q.id}" tabindex="0">
+      <div class="q-row${q.fresh ? " new" : ""}" data-id="${q.id}" tabindex="0">
         <div class="thumb ${q.poster}"></div>
-        <div><div class="q-title">${esc(q.title)}</div><div class="q-meta">${esc(q.company)} · ${esc(q.place)}</div></div>
+        <div><div class="q-title">${esc(q.title)}</div><div class="q-meta">${esc(q.company)} · ${esc(q.place)}</div>${q.readIn ? `<span class="q-read">Read by the AI in ${q.readIn}${q.split ? ` · ${q.split}` : ""}</span>` : ""}</div>
         <div class="q-when"><b class="num">${esc(q.deadline)}</b><small>${q.left || "Add it before publishing"}</small></div>
         <div class="q-ai"><span class="check ${q.ai}">${q.ai === "ok" ? "Looks right" : "Needs a look"}</span><div class="q-note">${esc(q.note)}</div></div>
         <div class="q-acts"><button class="btn btn-sm" data-act="open">Check</button><button class="btn btn-sm btn-quiet" data-act="discard">Discard</button></div>
       </div>`).join("")
       : `<div class="empty"><span><b>Nothing waiting.</b> Drop posters above and they show here once read</span><button class="btn btn-sm" data-go="share">Go to today's post</button></div>`;
+    queue.forEach((q) => (q.fresh = false));
+  }
+
+  // ---- The AI reading posters (in the real app: readInboxItem, a few at a time) ----
+  const samples = [
+    { name: "KenGen careers poster.jpg", poster: "p-green", links: true, jobs: [
+      { title: "Electrical Technician", company: "KenGen", place: "Nakuru County", deadline: "18 Dec 2026", left: "16 days left", ai: "ok", note: "Everything found", apply: "Online link" },
+      { title: "Plant Operator", company: "KenGen", place: "Nakuru County", deadline: "18 Dec 2026", left: "16 days left", ai: "ok", note: "Everything found", apply: "Online link" } ] },
+    { name: "WhatsApp Image 2026-12-02 at 09.14.jpg", poster: "p-red", links: false, jobs: [
+      { title: "Shop Attendant", company: "Not on the poster", place: "Kisumu County", deadline: "Not on the poster", left: "", ai: "warn", note: "Company and deadline missing", apply: "0722 000 111 (WhatsApp)" } ] },
+  ];
+  const stages = (s) => ["Uploading", "Reading the poster", ...(s.links ? ["Opening the company's page"] : []), "Checking for scam signs", "Filling in the job"];
+  let reading = 0;
+  async function readPoster(s, delay) {
+    await sleep(delay);
+    const steps = stages(s);
+    const card = document.createElement("div");
+    card.className = "r-card";
+    card.innerHTML = `<div class="thumb scan ${s.poster}"></div><div style="min-width:0"><div class="r-name">${esc(s.name)}</div><div class="r-stage"><span class="spin"></span><span class="st">Waiting</span></div><div class="r-steps">${steps.map(() => "<i></i>").join("")}</div><div class="r-time num">About ${steps.length * 2} seconds</div></div>`;
+    $("r-cards").appendChild(card);
+    const t0 = Date.now();
+    const bars = card.querySelectorAll(".r-steps i");
+    for (let i = 0; i < steps.length; i++) {
+      const d = 900 + Math.random() * 1300;
+      card.querySelector(".st").outerHTML = `<span class="st">${steps[i]}…</span>`;
+      bars[i].className = "now"; bars[i].style.setProperty("--d", d + "ms");
+      await sleep(d);
+      bars[i].className = "done";
+    }
+    const secs = Math.round((Date.now() - t0) / 1000);
+    card.classList.add("done-card");
+    card.querySelector(".r-stage").innerHTML = `<svg class="i"><use href="#ok"/></svg><span>${s.jobs.length > 1 ? `Found ${s.jobs.length} jobs on this poster` : "Done"}</span>`;
+    card.querySelector(".thumb").classList.remove("scan");
+    await sleep(900);
+    card.classList.add("leaving");
+    await sleep(350);
+    card.remove();
+    s.jobs.forEach((j, n) => queue.unshift({ ...j, id: nextId++, poster: s.poster, fresh: true, readIn: `${secs}s`, split: s.jobs.length > 1 ? `job ${n + 1} of ${s.jobs.length} on one poster` : "" }));
+    drawQueue();
+    reading--; setReading();
+  }
+  function setReading() {
+    $("ai-reading").hidden = reading === 0;
+    $("r-count").textContent = `${reading} poster${reading === 1 ? "" : "s"}`;
+    $("r-tokens").textContent = `About ${reading * 3} AI tokens`;
+  }
+  function addSamples() {
+    const batch = samples.splice(0, 2);
+    if (!batch.length) return toast("No more sample posters in this preview", false);
+    reading += batch.length; setReading();
+    batch.forEach((s, i) => readPoster(s, i * 400));
   }
 
   function drawPublished() {
@@ -383,6 +488,7 @@
     $("s-poster").innerHTML = `<div class="bp-logo">${esc(q.company === "Not on the poster" ? "WE ARE HIRING" : q.company.toUpperCase())}</div><div class="bp-h">We are hiring</div><div class="bp-r">${esc(q.title)}</div><div class="bp-m">${esc(q.place)}</div><div class="bp-m">Apply: ${esc(q.apply)}${q.deadline.includes("2026") ? " by " + q.deadline : ""}</div>`;
     const unsure = (bad) => (bad ? " unsure" : "");
     $("s-form").innerHTML = `
+      <div class="ai-facts"><span>Read by the AI${q.readIn ? " in " + q.readIn : ""}</span><span class="ok">No scam signs found</span>${q.split ? `<span>${q.split}</span>` : ""}</div>
       ${q.ai === "ok" ? `<div class="ai-box ok"><svg class="i"><use href="#ok"/></svg>The AI found everything. Check it against the poster, then publish</div>`
         : `<div class="ai-box warn"><svg class="i"><use href="#alert"/></svg>${esc(q.note)}. The orange fields need you</div>`}
       <div class="fields">
@@ -392,6 +498,11 @@
         <div class="field"><label>Deadline</label><input class="input${unsure(!q.left)}" value="${q.left ? esc(q.deadline) : ""}" placeholder="dd/mm/yyyy">${q.left ? `<span class="hint">${q.left}</span>` : '<span class="hint warn">Not on the poster. Set one, or tick Open until filled</span>'}</div>
         <div class="field"><label>How to apply</label><input class="input" value="${esc(q.apply)}"></div>
         <div class="field full"><label>About the role</label><input class="input" value="One or two sentences the AI wrote from the poster"></div>
+      </div>
+      <div class="caption-box">
+        <label style="font-size:13px;font-weight:500" for="cap">Text that came with the poster</label>
+        <textarea id="cap" placeholder="Paste the WhatsApp or LinkedIn caption, with its links. The AI reads it and opens the company's page"></textarea>
+        <div class="caption-row"><button class="btn btn-sm" id="reread">Read again</button><small>Uses about 3 AI tokens. Replaces what's filled in above</small></div>
       </div>`;
     $("sheet").classList.add("open"); $("scrim").classList.add("open");
     $("s-form").scrollTop = 0;
@@ -417,9 +528,26 @@
     if (e.target.closest('[data-act="discard"]')) return take(i, "discard");
     openSheet(i);
   });
-  $("s-approve").addEventListener("click", () => {
+  async function busy(btn, label, ms) {
+    const old = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`;
+    await sleep(ms);
+    btn.disabled = false; btn.innerHTML = old;
+  }
+  $("s-approve").addEventListener("click", async () => {
     if (queue[open].ai !== "ok") return toast("Fill in the orange fields first. In this preview they're samples, so use Discard or Skip", false);
+    await busy($("s-approve"), "Publishing…", 800);
     take(open, "publish");
+  });
+  $("s-form").addEventListener("click", async (e) => {
+    if (!e.target.closest("#reread")) return;
+    const btn = $("reread");
+    $("sheet").classList.add("rereading");
+    $("s-poster").classList.add("scan");
+    await busy(btn, "Reading the poster again…", 2600);
+    $("sheet").classList.remove("rereading");
+    $("s-poster").classList.remove("scan");
+    toast("Read again. Check the fields against the poster", false);
   });
   $("s-discard").addEventListener("click", () => take(open, "discard"));
   $("s-skip").addEventListener("click", () => openSheet(open + 1 < queue.length ? open + 1 : 0));
@@ -443,12 +571,15 @@
   document.addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]"); if (go) $(go.dataset.go).scrollIntoView({ behavior: "smooth", block: "start" });
   });
-  $("copy").addEventListener("click", () => { navigator.clipboard?.writeText($("bubble").innerText).catch(() => {}); $("copy").lastChild.textContent = "Copied"; setTimeout(() => ($("copy").lastChild.textContent = "Copy post"), 1800); });
+  $("copy").addEventListener("click", () => { navigator.clipboard?.writeText($("bubble").innerText).catch(() => {}); $("copy").lastChild.textContent = "Copied to clipboard"; setTimeout(() => ($("copy").lastChild.textContent = "Copy post"), 1800); });
   const drop = $("drop");
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
 
+  $("choose").addEventListener("click", (e) => { e.preventDefault(); addSamples(); });
+  drop.addEventListener("drop", addSamples);
   drawQueue(); drawPublished();
+  setTimeout(() => { loading = false; drawQueue(); }, 1100);
 </script>
 </body>
 </html>
