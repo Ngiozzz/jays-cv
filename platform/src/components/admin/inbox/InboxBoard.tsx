@@ -772,12 +772,14 @@ function InboxRow(props: {
       )}
       <td className="inbox-col-pick">
         {card.state === "check" && (
-          <input
-            type="checkbox"
-            aria-label={`Select ${job?.title ?? "job"}`}
-            checked={props.picked}
-            onChange={props.onPick}
-          />
+          <label className="pick-target">
+            <input
+              type="checkbox"
+              aria-label={`Select ${job?.title ?? "job"}`}
+              checked={props.picked}
+              onChange={props.onPick}
+            />
+          </label>
         )}
       </td>
       <td className="inbox-col-thumb">
@@ -836,7 +838,7 @@ function InboxRow(props: {
         </span>
       </td>
       <td className="inbox-col-text">{reading ? "" : job?.location || "Not specified"}</td>
-      <td className="inbox-col-text">
+      <td className="inbox-col-text inbox-col-date">
         {reading ? "" : job?.openEnded || !job?.deadline ? "Open" : formatDay(job.deadline)}
       </td>
       <td className="inbox-col-text">

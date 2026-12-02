@@ -114,3 +114,14 @@ tr[data-drop] td {
 .results-bar .sort-menu {
   margin-left: auto;
 }
+
+/* In a list's filter row the Sort button sits at the right end, level with the bottom of the boxes
+   beside it (Bulk post, Jobs found, Job board, Company logos, the public jobs page) */
+.inbox-filters > .sort-menu,
+.found-filters > .sort-menu {
+  margin-left: auto;
+  align-self: flex-end;
+}
+.table-tools > .sort-menu {
+  margin-left: auto;
+}
