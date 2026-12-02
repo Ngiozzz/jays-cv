@@ -9,6 +9,8 @@ import {
   restoreInboxItemAction,
 } from "@/app/(admin)/admin/(signed-in)/inbox/actions";
 import { KeyHints, KeysCard, LIST_KEYS, useKeepInView, useListKeys } from "@/components/admin/keys/ListKeys";
+import { DragHandle, SortMenu, useCustomOrder, useRowDrag, useSortState } from "@/components/sort/SortMenu";
+import { byNewest, bySoonest, byText, CUSTOM, sortItems } from "@/components/sort/sorting";
 import { checkFindsAction } from "@/app/(admin)/admin/(signed-in)/job-sources/actions";
 import { ProgressBar } from "@/components/ai/AiProgress";
 import { AskForTokens } from "@/components/admin/AskForTokens";
@@ -42,7 +44,13 @@ type Filter = "all" | FoundStatus;
 type ReadRun = { done: number; total: number; failed: number };
 type AiFilter = "" | "job" | "unsure" | "none";
 type WarnFilter = "" | "clean" | "warnings";
-type Sort = "newest" | "closing" | "source";
+const SORTS = [
+  byNewest("found", "Date found"),
+  bySoonest("closing", "Deadline"),
+  byText("title", "Job title"),
+  byText("employer", "Employer"),
+  byText("source", "Source"),
+];
 // Jobs published or discarded per request (with a progress bar across them)
 const DECIDE_CHUNK = 10;
 
@@ -68,7 +76,9 @@ export function FoundJobsBoard({
   );
   const [aiFilter, setAiFilter] = useState<AiFilter>("");
   const [warnFilter, setWarnFilter] = useState<WarnFilter>("");
-  const [sort, setSort] = useState<Sort>("newest");
+  const [sort, setSort] = useSortState("jobs-found", SORTS, { key: "found", dir: "desc" }, true);
+  const [order, setOrder] = useCustomOrder("jobs-found");
+  const custom = sort.key === CUSTOM;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<{ done: number; total: number } | null>(null);
@@ -99,14 +109,27 @@ export function FoundJobsBoard({
         (!aiFilter || (aiFilter === "none" ? !job.aiCheck : job.aiCheck === aiFilter)) &&
         (!warnFilter || (job.status === "check" && (warnFilter === "clean" ? job.clean : !job.clean))),
     );
-    if (sort === "closing") {
-      // Soonest deadline first; open-ended last
-      return [...kept].sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
-    }
-    if (sort === "source")
-      return [...kept].sort((a, b) => a.source.localeCompare(b.source) || a.title.localeCompare(b.title));
-    return kept;
-  }, [jobs, filter, source, aiFilter, warnFilter, sort]);
+    return sortItems(
+      kept,
+      sort,
+      (job, key) =>
+        key === "found"
+          ? job.foundAt
+          : key === "closing"
+            ? job.deadline
+            : key === "title"
+              ? job.title
+              : key === "employer"
+                ? job.company
+                : job.source,
+      { ids: order, idOf: (job) => job.id },
+    );
+  }, [jobs, filter, source, aiFilter, warnFilter, sort, order]);
+  const { rowProps, move } = useRowDrag(
+    custom,
+    shown.map((job) => job.id),
+    setOrder,
+  );
   const pickable = shown.filter((job) => job.status === "check");
   const pickedJobs = jobs.filter((job) => picked.has(job.id) && job.status === "check");
   const allPicked = pickable.length > 0 && pickable.every((job) => picked.has(job.id));
@@ -229,6 +252,7 @@ export function FoundJobsBoard({
     onDiscard: (index) => shown[index]?.status === "check" && openRow(index, true),
     onPublish: (index) => shown[index]?.status === "check" && void decide([shown[index].id], "publish"),
     onUndo: () => void undo(),
+    onMove: custom ? (index, by) => shown[index] && move(shown[index].id, by) : undefined,
     onHelp: () => setKeysOpen(true),
   });
   useKeepInView(active);
@@ -412,14 +436,7 @@ export function FoundJobsBoard({
               <option value="warnings">Needs a look</option>
             </select>
           </label>
-          <label>
-            <span>Sort</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-              <option value="newest">Newest first</option>
-              <option value="closing">Closing soonest</option>
-              <option value="source">By source</option>
-            </select>
-          </label>
+          <SortMenu options={SORTS} value={sort} onChange={setSort} custom />
         </div>
 
         {pickable.length > 0 && (
@@ -487,6 +504,11 @@ export function FoundJobsBoard({
             <table className="admin-table found-table">
               <thead>
                 <tr>
+                  {custom && (
+                    <th className="col-drag">
+                      <span className="sr-only">Move</span>
+                    </th>
+                  )}
                   <th className="found-col-pick">
                     <span className="sr-only">Select</span>
                   </th>
@@ -511,7 +533,13 @@ export function FoundJobsBoard({
                           .filter(Boolean)
                           .join(" ") || undefined
                       }
+                      {...rowProps(job.id)}
                     >
+                      {custom && (
+                        <td className="col-drag">
+                          <DragHandle />
+                        </td>
+                      )}
                       <td className="found-col-pick">
                         {job.status === "check" && (
                           <input

@@ -7,6 +7,7 @@ import "@/styles/site/content.css";
 import "@/styles/site/order.css";
 // Errors last: the same hard-to-miss error box everywhere
 import "@/styles/errors.css";
+import "@/styles/sort.css";
 import { AlertInView } from "@/components/AlertInView";
 import { IconSprite } from "@/components/icons/IconSprite";
 import { AnnouncementBar } from "@/components/site/AnnouncementBar";

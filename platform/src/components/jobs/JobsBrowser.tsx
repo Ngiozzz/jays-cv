@@ -15,7 +15,17 @@ import {
 } from "@/modules/jobs/board-filter";
 import { isCounty } from "@/modules/jobs/counties";
 import { daysUntil } from "@/modules/jobs/jobs.rules";
+import { SortMenu, useSortState } from "@/components/sort/SortMenu";
+import { byNewest, bySoonest, byText, sortItems } from "@/components/sort/sorting";
 import { JobRow } from "./JobRow";
+
+// Visitors sort the same way as the team does in admin (no custom order on the website)
+const SORTS = [
+  byNewest("posted", "Date posted"),
+  bySoonest("closing", "Closing date"),
+  byText("title", "Job title"),
+  byText("company", "Company"),
+];
 
 type Props = {
   jobs: BoardListing[];
@@ -48,7 +58,14 @@ export function JobsBrowser({ jobs, today, channelLink, draftTime, initial = NO_
     window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
   }, [filters.q, filters.loc, filters.cat]);
 
-  const shown = useMemo(() => filterJobs(jobs, filters, today), [jobs, filters, today]);
+  const [sort, setSort] = useSortState("public-jobs", SORTS, { key: "posted", dir: "desc" });
+  const shown = useMemo(
+    () =>
+      sortItems(filterJobs(jobs, filters, today), sort, (job, key) =>
+        key === "posted" ? job.postedDay : key === "closing" ? job.deadline : key === "title" ? job.title : job.company,
+      ),
+    [jobs, filters, today, sort],
+  );
   const filtered = Boolean(filters.q || filters.loc || filters.cat || filters.types.length || filters.soon);
   const categoryNames = Object.keys(categories)
     .filter(Boolean)
@@ -201,18 +218,7 @@ export function JobsBrowser({ jobs, today, channelLink, draftTime, initial = NO_
                 <b className="num">{shown.length}</b> open {shown.length === 1 ? "job" : "jobs"}
                 {filters.cat && ` in ${filters.cat}`}
               </p>
-              <div className="seg" role="group" aria-label="Sort">
-                <button type="button" aria-pressed={filters.sort !== "closing"} onClick={() => set({ sort: "newest" })}>
-                  Newest
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={filters.sort === "closing"}
-                  onClick={() => set({ sort: "closing" })}
-                >
-                  Closing soon
-                </button>
-              </div>
+              <SortMenu options={SORTS} value={sort} onChange={setSort} />
             </div>
 
             {shown.length > 0 ? (

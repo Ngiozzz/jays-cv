@@ -28,7 +28,7 @@ export function CompanyLogoRow({ id, name, logoUrl, jobCount }: Props) {
   };
 
   return (
-    <tr>
+    <>
       <td>
         <div className="cell-job">
           <JobLogo company={name} logoUrl={logoUrl} />
@@ -70,6 +70,6 @@ export function CompanyLogoRow({ id, name, logoUrl, jobCount }: Props) {
           )}
         </div>
       </td>
-    </tr>
+    </>
   );
 }

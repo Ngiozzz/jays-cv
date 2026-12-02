@@ -1,0 +1,116 @@
+/* The Sort button every list shares (website and admin), its menu, and dragging rows in custom order.
+   Uses the website's tokens, which admin also loads. */
+
+.sort-menu {
+  position: relative;
+  display: inline-block;
+}
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sort-button b {
+  color: var(--text);
+  font-weight: 600;
+}
+.sort-button:hover,
+.sort-button[aria-expanded="true"] {
+  border-color: var(--gold);
+}
+.sort-button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.sort-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 250px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgb(28 27 25 / 14%);
+}
+.sort-pop-head {
+  margin: 4px 10px 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.sort-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+.sort-item:hover,
+.sort-item:focus-visible {
+  background: var(--gold-soft);
+  outline: none;
+}
+.sort-item small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.sort-item[aria-checked="true"] {
+  font-weight: 600;
+}
+.sort-check {
+  flex: none;
+  width: 14px;
+  color: var(--gold-ink);
+  font-weight: 700;
+}
+.sort-dir {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--gold-ink);
+}
+
+/* Custom order: the grab handle, the row being moved, and where it will land */
+.col-drag {
+  width: 28px;
+  padding-right: 0 !important;
+}
+.drag-handle {
+  display: inline-block;
+  color: var(--muted);
+  letter-spacing: -2px;
+  cursor: grab;
+  user-select: none;
+}
+tr[draggable="true"] {
+  cursor: grab;
+}
+tr[data-dragging] {
+  opacity: 0.45;
+}
+tr[data-drop] td {
+  box-shadow: inset 0 3px 0 var(--gold);
+}
+
+/* The public jobs page: the button sits at the end of the results line */
+.results-bar .sort-menu {
+  margin-left: auto;
+}

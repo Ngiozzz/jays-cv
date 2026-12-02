@@ -11,6 +11,7 @@ import "@/styles/admin.css";
 import "@/styles/admin/shell.css";
 // Errors last: the same hard-to-miss error box everywhere
 import "@/styles/errors.css";
+import "@/styles/sort.css";
 
 // The admin is private: keep every screen out of search engines
 export const metadata: Metadata = {

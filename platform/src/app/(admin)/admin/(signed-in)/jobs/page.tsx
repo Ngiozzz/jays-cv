@@ -4,6 +4,8 @@ import { JobRowActions } from "@/components/admin/jobs/JobRowActions";
 import { JobStatusPill } from "@/components/admin/jobs/JobStatusPill";
 import { NotAllowed } from "@/components/admin/NotAllowed";
 import { Icon } from "@/components/icons/Icon";
+import { DragHeader, SortableList, SortControl, SortedRows, SortHints } from "@/components/sort/SortedTable";
+import { byNewest, bySoonest, byText } from "@/components/sort/sorting";
 import { JobLogo } from "@/components/jobs/JobLogo";
 import {
   daysUntil,
@@ -28,6 +30,15 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 const isTab = (value: unknown): value is TabKey => TABS.some((tab) => tab.key === value);
+
+const SORTS = [
+  byNewest("posted", "Date posted"),
+  bySoonest("deadline", "Deadline"),
+  byText("title", "Job title"),
+  byText("company", "Company"),
+  byText("category", "Category"),
+  byText("status", "Status"),
+];
 
 export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs">) {
   const member = await requireMember();
@@ -60,64 +71,82 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
           </Link>
         )}
       </div>
-      <section className="panel">
-        <div className="table-tools">
-          <nav className="tabs" aria-label="Filter by status">
-            {TABS.map(({ key, label }) => (
-              <Link key={key} href={tabHref(key, query)} aria-current={key === tab ? "page" : undefined}>
-                {label}
-                <span>{counts[key]}</span>
-              </Link>
-            ))}
-          </nav>
-          <form className="table-search" role="search">
-            {tab !== "all" && <input type="hidden" name="status" value={tab} />}
-            <label className="sr-only" htmlFor="jobs-q">
-              Search jobs
-            </label>
-            <Icon name="search" />
-            <input
-              type="search"
-              id="jobs-q"
-              name="q"
-              defaultValue={query}
-              placeholder="Search title, company, location…"
-            />
-          </form>
-        </div>
-        <div className="table-wrap-admin">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th className="col-cat">Category</th>
-                <th>Deadline</th>
-                <th>Status</th>
-                <th>Posted</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.length ? (
-                shown.map((job) => <JobTableRow key={job.id} job={job} today={today} />)
-              ) : (
+      <SortableList listId="admin-jobs" options={SORTS} fallback={{ key: "posted", dir: "desc" }}>
+        <section className="panel">
+          <div className="table-tools">
+            <nav className="tabs" aria-label="Filter by status">
+              {TABS.map(({ key, label }) => (
+                <Link key={key} href={tabHref(key, query)} aria-current={key === tab ? "page" : undefined}>
+                  {label}
+                  <span>{counts[key]}</span>
+                </Link>
+              ))}
+            </nav>
+            <form className="table-search" role="search">
+              {tab !== "all" && <input type="hidden" name="status" value={tab} />}
+              <label className="sr-only" htmlFor="jobs-q">
+                Search jobs
+              </label>
+              <Icon name="search" />
+              <input
+                type="search"
+                id="jobs-q"
+                name="q"
+                defaultValue={query}
+                placeholder="Search title, company, location…"
+              />
+            </form>
+            <SortControl />
+          </div>
+          <div className="table-wrap-admin">
+            <table className="admin-table">
+              <thead>
                 <tr>
-                  <td colSpan={6} className="table-empty">
-                    {jobs.length ? "No jobs match." : "No jobs yet."} <Link href="/admin/jobs/new">Post a job</Link>
-                  </td>
+                  <DragHeader />
+                  <th>Job</th>
+                  <th className="col-cat">Category</th>
+                  <th>Deadline</th>
+                  <th>Status</th>
+                  <th>Posted</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {shown.length ? (
+                  <SortedRows
+                    rows={shown.map((job) => ({
+                      id: job.id,
+                      values: {
+                        posted: job.shownAs === "draft" ? null : job.postedDay,
+                        deadline: job.deadline,
+                        title: job.title,
+                        company: job.company,
+                        category: job.category,
+                        status: job.shownAs,
+                      },
+                      cells: <JobCells job={job} today={today} />,
+                    }))}
+                  />
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="table-empty">
+                      {jobs.length ? "No jobs match." : "No jobs yet."} <Link href="/admin/jobs/new">Post a job</Link>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <SortHints />
+        </section>
+      </SortableList>
     </>
   );
 }
 
-function JobTableRow({ job, today }: { job: JobRow; today: string }) {
+function JobCells({ job, today }: { job: JobRow; today: string }) {
   const deadline = deadlineLabel(job.deadline, today);
   // The job's runway: how much of the time between posting and the deadline has gone
   const runway = job.shownAs === "published" ? jobRunway(job.deadline, job.postedDay, today) : null;
@@ -125,7 +154,7 @@ function JobTableRow({ job, today }: { job: JobRow; today: string }) {
   const canKeepOpen =
     job.openEnded && job.status === "PUBLISHED" && job.deadline !== null && daysUntil(job.deadline, today) <= 7;
   return (
-    <tr>
+    <>
       <td>
         <div className="cell-job">
           <JobLogo company={job.company || job.title} logoUrl={job.logoUrl} />
@@ -159,7 +188,7 @@ function JobTableRow({ job, today }: { job: JobRow; today: string }) {
       <td>
         <JobRowActions jobId={job.id} title={job.title} shownAs={job.shownAs} canKeepOpen={canKeepOpen} />
       </td>
-    </tr>
+    </>
   );
 }
 

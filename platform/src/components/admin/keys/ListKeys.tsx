@@ -39,6 +39,8 @@ type ListKeys = {
   onPublish?: (index: number) => void;
   onUndo?: () => void;
   onSearch?: () => void;
+  // Custom order: Alt+↑/↓ moves the highlighted row
+  onMove?: (index: number, by: 1 | -1) => void;
   onHelp: () => void;
 };
 
@@ -53,9 +55,17 @@ export function useListKeys(options: ListKeys) {
       const o = latest.current;
       if (o.enabled === false || panelOpen() || isTyping(event.target)) return;
       if (event.key === "?") return (event.preventDefault(), o.onHelp());
-      if (!plain(event)) return;
       const at = o.active;
       const has = at >= 0 && at < o.count;
+      if (event.altKey && has && o.onMove && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        const by = event.key === "ArrowUp" ? -1 : 1;
+        if (at + by < 0 || at + by >= o.count) return;
+        o.onMove(at, by);
+        o.setActive(at + by);
+        return;
+      }
+      if (!plain(event)) return;
       const key = event.key;
       if (key === "ArrowDown" || key === "j") o.setActive(Math.min(o.count - 1, at + 1));
       else if (key === "ArrowUp" || key === "k") o.setActive(Math.max(0, at - 1));
@@ -213,11 +223,24 @@ export const LIST_KEYS: KeyHelp[] = [
   { keys: ["D"], does: "Discard, then 1–6 for the reason (Enter takes the suggested one)" },
   { keys: ["U"], does: "Undo the last discard" },
   { keys: ["Shift", "P"], does: "Publish on the website (needs Shift, so a slip can't do it)" },
+  { keys: ["Alt", "↑"], does: "In Custom order: move the highlighted row up (Alt+↓ down)" },
   { keys: ["/"], does: "Search" },
   { keys: ["?"], does: "Show this card" },
 ];
 
-export function KeyHints({ onShowAll }: { onShowAll: () => void }) {
+export type Hint = { keys: string[]; label: string };
+
+// The hints shown under a list (each list shows the keys it has)
+export const JOB_LIST_HINTS: Hint[] = [
+  { keys: ["↑", "↓"], label: "move" },
+  { keys: ["Enter"], label: "open" },
+  { keys: ["Space"], label: "tick" },
+  { keys: ["D"], label: "discard" },
+  { keys: ["U"], label: "undo" },
+  { keys: ["Shift", "P"], label: "publish" },
+];
+
+export function KeyHints({ onShowAll, hints = JOB_LIST_HINTS }: { onShowAll: () => void; hints?: Hint[] }) {
   const [hidden, setHidden] = useHintsHidden();
   if (hidden)
     return (
@@ -227,25 +250,17 @@ export function KeyHints({ onShowAll }: { onShowAll: () => void }) {
     );
   return (
     <div className="key-hints" role="note">
-      <span>
-        <kbd>↑</kbd>
-        <kbd>↓</kbd> move
-      </span>
-      <span>
-        <kbd>Enter</kbd> open
-      </span>
-      <span>
-        <kbd>Space</kbd> tick
-      </span>
-      <span>
-        <kbd>D</kbd> discard
-      </span>
-      <span>
-        <kbd>U</kbd> undo
-      </span>
-      <span>
-        <kbd>Shift</kbd>+<kbd>P</kbd> publish
-      </span>
+      {hints.map((hint) => (
+        <span key={hint.label}>
+          {hint.keys.map((key, index) => (
+            <span key={key}>
+              {index > 0 && key !== "↓" && "+"}
+              <kbd>{key}</kbd>
+            </span>
+          ))}{" "}
+          {hint.label}
+        </span>
+      ))}
       <button type="button" className="link-btn" onClick={onShowAll}>
         <kbd>?</kbd> all keys
       </button>

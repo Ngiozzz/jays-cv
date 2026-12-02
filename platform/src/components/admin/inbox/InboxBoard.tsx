@@ -21,6 +21,8 @@ import type { JobInput } from "@/modules/jobs/jobs.schema";
 import type { KnownCompany } from "@/components/admin/jobs/CompanyLogoField";
 import { formatDay } from "@/modules/jobs/jobs.rules";
 import { FindProof } from "@/components/admin/jobs/FindProof";
+import { DragHandle, SortMenu, useCustomOrder, useRowDrag, useSortState } from "@/components/sort/SortMenu";
+import { byNewest, bySoonest, byText, CUSTOM, sortItems } from "@/components/sort/sorting";
 import { KeyHints, KeysCard, useKeepInView, useListKeys, usePanelKeys } from "@/components/admin/keys/ListKeys";
 import { DISCARD_LABEL, InboxDetail } from "./InboxDetail";
 import type { ChosenLogo } from "./QuickForm";
@@ -44,7 +46,13 @@ const EMPTY: Record<View, string> = {
 // The AI reads a few posters at once: quick, without flooding the server
 const READ_AT_ONCE = 3;
 
-type Sort = "oldest" | "newest" | "closing" | "source";
+const SORTS = [
+  byNewest("added", "Date added"),
+  bySoonest("closing", "Deadline"),
+  byText("title", "Job title"),
+  byText("employer", "Employer"),
+  byText("source", "Source"),
+];
 type AiFilter = "" | "job" | "unsure" | "none";
 const DISCARD_CHOICES = ["not-a-job", "expired", "duplicate", "scam", "unconfirmed", "other"] as const;
 
@@ -121,7 +129,9 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   // The table: filters, sort, search and ticked rows
   const [source, setSource] = useState("");
   const [aiFilter, setAiFilter] = useState<AiFilter>("");
-  const [sort, setSort] = useState<Sort>("oldest");
+  const [sort, setSort] = useSortState("bulk-post", SORTS, { key: "added", dir: "asc" }, true);
+  const [order, setOrder] = useCustomOrder("bulk-post");
+  const custom = sort.key === CUSTOM;
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkReason, setBulkReason] = useState<string>("not-a-job");
@@ -187,17 +197,28 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
         return false;
       return true;
     });
-    if (sort === "newest") return [...kept].reverse();
-    if (sort === "closing") {
-      const due = (card: InboxCard) => {
-        const job = jobOf(card);
-        return job && !job.openEnded && job.deadline ? job.deadline : "9999";
-      };
-      return [...kept].sort((a, b) => due(a).localeCompare(due(b)));
-    }
-    if (sort === "source") return [...kept].sort((a, b) => a.source.localeCompare(b.source));
-    return kept;
-  }, [lists, view, source, aiFilter, search, sort, jobOf]);
+    const job = (card: InboxCard) => jobOf(card);
+    return sortItems(
+      kept,
+      sort,
+      (card, key) => {
+        if (key === "added") return cards.indexOf(card);
+        if (key === "closing") {
+          const due = job(card);
+          return due && !due.openEnded ? due.deadline || null : null;
+        }
+        if (key === "title") return job(card)?.title;
+        if (key === "employer") return job(card)?.company;
+        return card.source;
+      },
+      { ids: order, idOf: (card) => card.id },
+    );
+  }, [lists, view, source, aiFilter, search, sort, jobOf, cards, order]);
+  const { rowProps, move } = useRowDrag(
+    custom,
+    list.map((card) => card.id),
+    setOrder,
+  );
   // The panel is open only for a job someone clicked
   const selected = selectedId ? (cards.find((card) => card.id === selectedId) ?? null) : null;
   const position = { index: selected ? Math.max(0, list.indexOf(selected)) : 0, total: list.length };
@@ -408,6 +429,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     },
     onUndo: () => void undo(),
     onSearch: () => searchRef.current?.focus(),
+    onMove: custom ? (index, by) => list[index] && move(list[index].id, by) : undefined,
     onHelp: () => setKeysOpen(true),
   });
   useKeepInView(active);
@@ -512,15 +534,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
               <option value="none">Not checked</option>
             </select>
           </label>
-          <label>
-            <span>Sort</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-              <option value="oldest">Oldest first</option>
-              <option value="newest">Newest first</option>
-              <option value="closing">Closing soonest</option>
-              <option value="source">By source</option>
-            </select>
-          </label>
+          <SortMenu options={SORTS} value={sort} onChange={setSort} custom />
         </div>
 
         {pickable.length > 0 && (
@@ -581,6 +595,11 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             <table className="admin-table inbox-table">
               <thead>
                 <tr>
+                  {custom && (
+                    <th className="col-drag">
+                      <span className="sr-only">Move</span>
+                    </th>
+                  )}
                   <th className="inbox-col-pick">
                     <span className="sr-only">Select</span>
                   </th>
@@ -598,6 +617,8 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                   <InboxRow
                     key={card.id}
                     active={index === active}
+                    custom={custom}
+                    dragProps={rowProps(card.id)}
                     card={card}
                     job={jobOf(card)}
                     flags={flagsOf(card)}
@@ -696,6 +717,8 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
 
 function InboxRow(props: {
   active: boolean;
+  custom: boolean;
+  dragProps: React.HTMLAttributes<HTMLTableRowElement>;
   card: InboxCard;
   job: JobInput | null;
   flags: Flag[];
@@ -711,7 +734,13 @@ function InboxRow(props: {
     <tr
       data-key-row
       className={[props.picked && "is-picked", props.active && "is-active"].filter(Boolean).join(" ") || undefined}
+      {...props.dragProps}
     >
+      {props.custom && (
+        <td className="col-drag">
+          <DragHandle />
+        </td>
+      )}
       <td className="inbox-col-pick">
         {card.state === "check" && (
           <input
