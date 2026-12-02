@@ -63,7 +63,8 @@ const SERVER_HINTS: Hint[] = [
   { keys: ["Enter"], label: "open" },
 ];
 
-export function SortedRows({ rows }: { rows: SortedRow[] }) {
+// openOnClick: a click anywhere on a row (not on its buttons or links) opens it, like its first link
+export function SortedRows({ rows, openOnClick = false }: { rows: SortedRow[]; openOnClick?: boolean }) {
   const { listId, state, setKeysOpen } = useSort();
   const [order, setOrder] = useCustomOrder(listId);
   const [active, setActive] = useState(-1);
@@ -93,8 +94,16 @@ export function SortedRows({ rows }: { rows: SortedRow[] }) {
         <tr
           key={row.id}
           data-key-row
-          className={index === active ? "is-active" : undefined}
-          onClick={() => setActive(index)}
+          className={
+            [index === active ? "is-active" : "", openOnClick ? "is-openable" : ""].join(" ").trim() || undefined
+          }
+          onClick={(event) => {
+            setActive(index);
+            if (!openOnClick) return;
+            const target = event.target as Element;
+            if (target.closest("a, button, input, select, textarea, label, summary, details, form")) return;
+            event.currentTarget.querySelector<HTMLElement>("a[href]")?.click();
+          }}
           {...rowProps(row.id)}
         >
           {isCustom && (

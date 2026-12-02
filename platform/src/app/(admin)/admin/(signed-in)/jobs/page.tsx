@@ -1,20 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Foldable } from "@/components/admin/Foldable";
+import { ClosingWeek, type ClosingJob } from "@/components/admin/jobs/ClosingWeek";
 import { JobRowActions } from "@/components/admin/jobs/JobRowActions";
-import { JobStatusPill } from "@/components/admin/jobs/JobStatusPill";
+import { JobTabs } from "@/components/admin/jobs/JobTabs";
 import { NotAllowed } from "@/components/admin/NotAllowed";
 import { Icon } from "@/components/icons/Icon";
 import { DragHeader, SortableList, SortControl, SortedRows, SortHints } from "@/components/sort/SortedTable";
 import { byNewest, bySoonest, byText } from "@/components/sort/sorting";
 import { JobLogo } from "@/components/jobs/JobLogo";
-import {
-  daysUntil,
-  deadlineLabel,
-  jobRunway,
-  OPEN_JOB_DAYS,
-  postedLabel,
-  todayInNairobi,
-} from "@/modules/jobs/jobs.rules";
+import { daysUntil, jobRunway, OPEN_JOB_DAYS, postedLabel, todayInNairobi } from "@/modules/jobs/jobs.rules";
 import { countByStatus, listJobs, type JobRow } from "@/modules/jobs/jobs.service";
 import { JOB_SOURCES_ON } from "@/modules/jobs/intake";
 import { requireMember } from "@/modules/team/current-member";
@@ -34,13 +29,15 @@ type TabKey = (typeof TABS)[number]["key"];
 const isTab = (value: unknown): value is TabKey => TABS.some((tab) => tab.key === value);
 
 const SORTS = [
+  bySoonest("deadline", "Closing date"),
   byNewest("posted", "Date posted"),
-  bySoonest("deadline", "Deadline"),
   byText("title", "Job title"),
   byText("company", "Company"),
   byText("category", "Category"),
-  byText("status", "Status"),
 ];
+
+const shortDay = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs">) {
   const member = await requireMember();
@@ -57,49 +54,81 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
     (job) => job.shownAs === "expired" && job.deadline?.slice(0, 7) === today.slice(0, 7),
   ).length;
 
+  // Live jobs that come off the website in the next 7 days (today included), soonest first
+  const closing: ClosingJob[] = jobs
+    .flatMap((job) => {
+      if (job.shownAs !== "published" || job.deadline === null) return [];
+      const left = daysUntil(job.deadline, today);
+      if (left < 0 || left > 7) return [];
+      return [{ id: job.id, title: job.title, company: job.company, deadline: job.deadline, daysLeft: left }];
+    })
+    .sort((a, b) => a.daysLeft - b.daysLeft || a.title.localeCompare(b.title));
+
   return (
     <>
       {params.deleted && <p className="notice">Job deleted.</p>}
-      <div className="board-actions">
-        <Link className="btn btn-primary" href="/admin/jobs/new">
-          <Icon name="plus" size={18} />
-          Post a job
-        </Link>
-        <Link className="btn btn-ghost" href="/admin/inbox">
-          <Icon name="inbox" size={18} />
-          Bulk post jobs
-        </Link>
-        {JOB_SOURCES_ON && can(member, "manageJobSources") && (
-          <Link className="btn btn-ghost" href="/admin/job-sources">
-            <Icon name="globe" size={18} />
-            Job sources
+      <div className="page-bar">
+        <p className="jobs-summary">
+          <b>{counts.published}</b> live on the website
+          {closing.length > 0 && (
+            <span className="jobs-summary-warn">
+              {" "}
+              · {closing.length} close{closing.length === 1 ? "s" : ""} this week
+            </span>
+          )}{" "}
+          · {counts.expired} in the Archive
+        </p>
+        <div className="page-actions">
+          {JOB_SOURCES_ON && can(member, "manageJobSources") && (
+            <Link className="btn btn-ghost" href="/admin/job-sources">
+              <Icon name="globe" size={18} />
+              Job sources
+            </Link>
+          )}
+          <Link className="btn btn-ghost" href="/admin/inbox">
+            <Icon name="inbox" size={18} />
+            Bulk post
           </Link>
-        )}
+          <Link className="btn btn-primary" href="/admin/jobs/new">
+            <Icon name="plus" size={18} />
+            Post a job
+          </Link>
+        </div>
       </div>
-      <SortableList listId="admin-jobs" options={SORTS} fallback={{ key: "posted", dir: "desc" }}>
-        <section className="panel">
-          <div className="table-tools">
-            <nav className="tabs" aria-label="Filter by status">
-              {TABS.map(({ key, label }) => (
-                <Link key={key} href={tabHref(key, query)} aria-current={key === tab ? "page" : undefined}>
-                  {label}
-                  <span>{counts[key]}</span>
-                </Link>
-              ))}
-            </nav>
+
+      <ClosingWeek jobs={closing} today={today} onLiveTab={tab === "published"} />
+
+      <SortableList listId="admin-jobs" options={SORTS} fallback={{ key: "deadline", dir: "asc" }}>
+        <Foldable
+          id="all-jobs"
+          storeKey="jobs:all"
+          head={
+            <>
+              <h2>All jobs</h2>
+              <span className="fold-sum">
+                {counts.published} live · {counts.draft} {counts.draft === 1 ? "draft" : "drafts"} · {counts.expired} in
+                the Archive
+              </span>
+            </>
+          }
+        >
+          <div className="table-tools jobs-tools">
+            <JobTabs
+              tabs={TABS.map(({ key, label }) => ({
+                key,
+                label,
+                href: tabHref(key, query),
+                count: counts[key],
+                current: key === tab,
+              }))}
+            />
             <form className="table-search" role="search">
               {tab !== "published" && <input type="hidden" name="status" value={tab} />}
               <label className="sr-only" htmlFor="jobs-q">
                 Search jobs
               </label>
               <Icon name="search" />
-              <input
-                type="search"
-                id="jobs-q"
-                name="q"
-                defaultValue={query}
-                placeholder="Search title, company, location…"
-              />
+              <input type="search" id="jobs-q" name="q" defaultValue={query} placeholder="Search jobs" />
             </form>
             <SortControl />
           </div>
@@ -114,21 +143,21 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                     · <b>{closedThisMonth}</b> closed this month
                   </>
                 )}
-                . They&apos;re off the jobs list, and their page tells visitors the job has closed. Re-open one, or copy
-                it when the company advertises the same role again.
+                . Their page tells visitors the job has closed. Re-open one, or copy it when the company advertises the
+                same role again.
               </span>
             </p>
           )}
-          <div className="table-wrap-admin">
-            <table className="admin-table">
+          <div className="table-wrap-admin jobs-list">
+            <table className="admin-table jobs-table">
               <thead>
                 <tr>
                   <DragHeader />
                   <th>Job</th>
-                  <th className="col-cat">Category</th>
-                  <th>Deadline</th>
-                  <th>Status</th>
-                  <th>Posted</th>
+                  <th className="col-left">
+                    {tab === "expired" ? "Closed" : tab === "draft" ? "Closes" : "Time left"}
+                  </th>
+                  <th className="col-posted">Posted</th>
                   <th>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -137,6 +166,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
               <tbody>
                 {shown.length ? (
                   <SortedRows
+                    openOnClick
                     rows={shown.map((job) => ({
                       id: job.id,
                       values: {
@@ -145,15 +175,14 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                         title: job.title,
                         company: job.company,
                         category: job.category,
-                        status: job.shownAs,
                       },
                       cells: <JobCells job={job} today={today} />,
                     }))}
                   />
                 ) : (
                   <tr>
-                    <td colSpan={6} className="table-empty">
-                      {query ? "No jobs match." : EMPTY[tab]} <Link href="/admin/jobs/new">Post a job</Link>
+                    <td colSpan={5} className="table-empty">
+                      {query ? "No jobs match your search." : EMPTY[tab]} <Link href="/admin/jobs/new">Post a job</Link>
                     </td>
                   </tr>
                 )}
@@ -161,19 +190,17 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
             </table>
           </div>
           <SortHints />
-        </section>
+        </Foldable>
       </SortableList>
     </>
   );
 }
 
 function JobCells({ job, today }: { job: JobRow; today: string }) {
-  const deadline = deadlineLabel(job.deadline, today);
-  // The job's runway: how much of the time between posting and the deadline has gone
-  const runway = job.shownAs === "published" ? jobRunway(job.deadline, job.postedDay, today) : null;
   // Open until filled: it closes by itself, and can be kept open once it's near the end (or closed)
   const canKeepOpen =
     job.openEnded && job.status === "PUBLISHED" && job.deadline !== null && daysUntil(job.deadline, today) <= 7;
+  const meta = [job.company, job.location, job.category].filter(Boolean);
   return (
     <>
       <td>
@@ -181,34 +208,20 @@ function JobCells({ job, today }: { job: JobRow; today: string }) {
           <JobLogo company={job.company || job.title} logoUrl={job.logoUrl} />
           <div>
             <Link href={`/admin/jobs/${job.id}`}>{job.title}</Link>
-            <small>{[job.company, job.location].filter(Boolean).join(" · ") || "Details not added yet"}</small>
+            <small>{meta.length ? meta.join(" · ") : "Details not added yet"}</small>
           </div>
         </div>
       </td>
-      <td className="cell-muted col-cat">{job.category || "None"}</td>
-      <td>
-        <span className={`deadline ${deadline.tone}`}>{deadline.text}</span>
-        {job.openEnded && job.shownAs === "published" && (
-          <small
-            className="deadline-note"
-            title={`Open until filled: it closes by itself ${OPEN_JOB_DAYS} days after posting`}
-          >
-            No deadline: closes by itself
-          </small>
-        )}
-        {runway && (
-          <span className={runway.open ? "runway open" : runway.soon ? "runway soon" : "runway"} aria-hidden="true">
-            {!runway.open && <span style={{ width: `${runway.usedPct}%` }} />}
-          </span>
-        )}
+      <td className="col-left">
+        <TimeLeft job={job} today={today} />
       </td>
-      <td>
-        <JobStatusPill status={job.shownAs} />
+      <td className="cell-muted col-posted">
+        {job.shownAs === "draft" ? "Not yet" : postedLabel(job.postedDay, today)}
       </td>
-      <td className="cell-muted">{job.shownAs === "draft" ? "Not yet" : postedLabel(job.postedDay, today)}</td>
       <td>
         <JobRowActions
           jobId={job.id}
+          slug={job.slug}
           title={job.title}
           shownAs={job.shownAs}
           canKeepOpen={canKeepOpen}
@@ -219,6 +232,33 @@ function JobCells({ job, today }: { job: JobRow; today: string }) {
   );
 }
 
+// How long a job has left on the website, with the line of how much of its time has gone
+function TimeLeft({ job, today }: { job: JobRow; today: string }) {
+  if (job.shownAs === "expired")
+    return <span className="closed-stamp">{job.deadline ? `Closed ${shortDay(job.deadline)}` : "Closed"}</span>;
+  if (!job.deadline) return <span className="cell-muted">No deadline set</span>;
+  if (job.shownAs === "draft") return <span className="cell-muted">{shortDay(job.deadline)}</span>;
+
+  const left = daysUntil(job.deadline, today);
+  const runway = jobRunway(job.deadline, job.postedDay, today);
+  const tone = left <= 2 ? " is-urgent" : left <= 7 ? " is-soon" : "";
+  return (
+    <div className={`time-left${tone}`}>
+      <b>{left === 0 ? "Closes today" : left === 1 ? "1 day left" : `${left} days left`}</b>
+      {!runway.open && (
+        <span className="time-runway" aria-hidden="true">
+          <span style={{ width: `${runway.usedPct}%` }} />
+        </span>
+      )}
+      <small
+        title={job.openEnded ? `Open until filled: it closes by itself ${OPEN_JOB_DAYS} days after posting` : undefined}
+      >
+        {job.openEnded ? `No deadline · closes ${shortDay(job.deadline)}` : `Closes ${shortDay(job.deadline)}`}
+      </small>
+    </div>
+  );
+}
+
 function matches(job: JobRow, query: string): boolean {
   if (!query) return true;
   return `${job.title} ${job.company} ${job.location} ${job.category}`.toLowerCase().includes(query.toLowerCase());
@@ -226,7 +266,7 @@ function matches(job: JobRow, query: string): boolean {
 
 const EMPTY: Record<TabKey, string> = {
   published: "No jobs on the website right now.",
-  draft: "No drafts.",
+  draft: "No drafts. Jobs you save without publishing wait here.",
   expired: "No closed jobs yet.",
 };
 

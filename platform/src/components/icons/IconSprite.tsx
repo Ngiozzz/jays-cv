@@ -32,6 +32,7 @@ export type IconName =
   | "logout"
   | "mail"
   | "menu"
+  | "more"
   | "phone"
   | "pin"
   | "plus"
@@ -403,6 +404,11 @@ export function IconSprite() {
           strokeLinejoin="round"
         >
           <path d="M4 6h16M4 12h16M4 18h16" />
+        </symbol>
+        <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="19" cy="12" r="1.6" />
         </symbol>
         <symbol
           id="i-phone"
