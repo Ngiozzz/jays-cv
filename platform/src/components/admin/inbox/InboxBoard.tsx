@@ -515,6 +515,9 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
                 setPicked(new Set());
               }}
             >
+              {key === "reading" && lists.reading.length > 0 && (
+                <span className="spinner tab-spinner" aria-hidden="true" />
+              )}
               {label} <span>{lists[key].length}</span>
             </button>
           ))}
@@ -783,7 +786,13 @@ function InboxRow(props: {
         )}
       </td>
       <td className="inbox-col-thumb">
-        <button type="button" className="inbox-thumb" onClick={props.onOpen} tabIndex={-1} aria-hidden="true">
+        <button
+          type="button"
+          className={reading ? "inbox-thumb is-reading" : "inbox-thumb"}
+          onClick={props.onOpen}
+          tabIndex={-1}
+          aria-hidden="true"
+        >
           {card.posterUrl ? (
             <img src={card.posterUrl} alt="" loading="lazy" />
           ) : (
@@ -793,7 +802,13 @@ function InboxRow(props: {
       </td>
       <td>
         {reading ? (
-          <strong className="q-reading">{card.posterUrl ? "Reading poster…" : "Reading job page…"}</strong>
+          <span className="reading-cell" role="status">
+            <strong className="q-reading">
+              <span className="spinner" aria-hidden="true" />
+              {card.posterUrl ? "Reading poster…" : "Reading job page…"}
+            </strong>
+            <span className="reading-bar" aria-hidden="true" />
+          </span>
         ) : (
           <button type="button" className="inbox-title" onClick={props.onOpen}>
             {job?.title || "Untitled job"}
@@ -837,9 +852,17 @@ function InboxRow(props: {
           )}
         </span>
       </td>
-      <td className="inbox-col-text">{reading ? "" : job?.location || "Not specified"}</td>
+      <td className="inbox-col-text">
+        {reading ? <span className="skel-line" aria-hidden="true" /> : job?.location || "Not specified"}
+      </td>
       <td className="inbox-col-text inbox-col-date">
-        {reading ? "" : job?.openEnded || !job?.deadline ? "Open" : formatDay(job.deadline)}
+        {reading ? (
+          <span className="skel-line short" aria-hidden="true" />
+        ) : job?.openEnded || !job?.deadline ? (
+          "Open"
+        ) : (
+          formatDay(job.deadline)
+        )}
       </td>
       <td className="inbox-col-text">
         {card.source}

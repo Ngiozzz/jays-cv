@@ -7295,3 +7295,94 @@ a.iflag {
 .toast-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+
+/* Bulk post: a poster being read moves, so it's clear the AI is working on it */
+.inbox-thumb.is-reading {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.inbox-thumb.is-reading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -30%;
+  height: 30%;
+  background: linear-gradient(180deg, transparent, rgba(184, 145, 63, 0.55), transparent);
+  border-bottom: 2px solid var(--gold);
+  animation: scan 1.4s ease-in-out infinite;
+}
+.reading-cell {
+  display: grid;
+  gap: 8px;
+  max-width: 260px;
+}
+.reading-cell .q-reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: none;
+}
+.reading-cell .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  flex: none;
+}
+.reading-bar {
+  position: relative;
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gold-border);
+  overflow: hidden;
+}
+.reading-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: 99px;
+  background: var(--gold);
+  animation: reading-slide 1.3s ease-in-out infinite;
+}
+@keyframes reading-slide {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.skel-line {
+  display: block;
+  width: 70%;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f2ece2, #faf7f2, #f2ece2);
+  background-size: 200% 100%;
+  animation: skel 1.2s linear infinite;
+}
+.skel-line.short {
+  width: 56px;
+}
+.tab-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inbox-thumb.is-reading::after,
+  .reading-bar::before,
+  .skel-line,
+  .spinner {
+    animation: none;
+  }
+}
