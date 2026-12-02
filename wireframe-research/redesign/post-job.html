@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post a job (redesign preview) | Jay CVS admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafaf9; --card: #ffffff; --side: #f4f3f1; --bg-alt: #f4f3f1;
+    --text: #1c1b19; --text-2: #57534e; --muted: #78716c;
+    --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.14);
+    --gold: #b8913f; --gold-text: #7a5e22; --gold-soft: rgba(184, 145, 63, 0.1); --gold-border: rgba(184, 145, 63, 0.35);
+    --bad: #b42318; --bad-soft: rgba(180, 35, 24, 0.07); --good: #15803d; --good-soft: rgba(21, 128, 61, 0.09);
+    --warn: #b45309; --warn-soft: rgba(180, 83, 9, 0.08);
+    --serif: "Playfair Display", Georgia, serif; --sans: "Inter", system-ui, sans-serif;
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 14px/1.5 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: inherit; text-decoration: none; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 20px 12px; background: var(--side); border-right: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+  .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--gold); font: 600 15px/1 var(--serif); }
+  .word { font: 600 18px/1 var(--serif); } .word span { color: var(--gold-text); }
+  .nav-label { margin: 20px 8px 8px; font-size: 12px; color: var(--muted); }
+  .nav a { display: flex; align-items: center; height: 36px; padding: 0 10px; margin-bottom: 2px; border-radius: 8px; color: var(--text-2); }
+  .nav a[aria-current] { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+  .side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: #2b2724; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .side-foot small { display: block; color: var(--muted); font-size: 12px; }
+  .main { padding: 0 32px 80px; max-width: 1440px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.1s var(--ease); }
+  .btn:hover { border-color: rgba(28, 27, 25, 0.3); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+  .btn-primary { background: var(--text); border-color: var(--text); color: #fff; }
+  .btn-primary:hover { background: #000; }
+  .btn-gold { background: var(--gold); border-color: var(--gold); color: var(--text); }
+  .btn-gold:hover { background: #a9843a; }
+  .btn-sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 7px; }
+  .btn-lg { height: 44px; padding: 0 20px; font-size: 15px; }
+  .btn-quiet { border-color: transparent; background: none; color: var(--text-2); }
+  .btn-quiet:hover { background: var(--bg-alt); border-color: transparent; }
+  .card { background: var(--card); border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 27, 25, 0.04); }
+  .spin { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--gold-border); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
+  .btn-primary .spin { border-color: rgba(255, 255, 255, 0.3); border-top-color: #fff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Top bar: stays in view with Save and Publish */
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; min-height: 72px; margin: 0 -32px 20px; padding: 12px 32px; background: rgba(250, 250, 249, 0.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar .crumbs { font-size: 12px; color: var(--muted); }
+  .bar h1 { margin: 0; font: 500 26px/1.2 var(--serif); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar h1.placeholder { color: var(--muted); }
+  .bar .titles { flex: 1; min-width: 0; }
+  .bar .acts { display: flex; align-items: center; gap: 8px; }
+  .todo-note { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+  /* START: the poster first */
+  .start { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+  .start-main { padding: 28px; }
+  .start-main h2 { margin: 0; font: 500 24px/1.2 var(--serif); }
+  .start-main > p { margin: 6px 0 20px; color: var(--text-2); }
+  .drop { display: grid; justify-items: center; gap: 10px; padding: 48px 24px; border: 1.5px dashed var(--gold-border); border-radius: 14px; background: #fffdf8; text-align: center; cursor: pointer; transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease); }
+  .drop:hover, .drop.over { background: var(--gold-soft); border-color: var(--gold); }
+  .drop-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--gold-soft); color: var(--gold-text); }
+  .drop-ic svg { width: 26px; height: 26px; }
+  .drop strong { font: 500 18px/1.3 var(--serif); }
+  .drop small { color: var(--muted); font-size: 13px; }
+  .or { display: flex; align-items: center; gap: 12px; margin: 20px 0 0; font-size: 13px; color: var(--muted); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .type-it { display: flex; justify-content: center; margin-top: 12px; }
+  .how { padding: 20px; }
+  .how h3 { margin: 0 0 12px; font-size: 14px; font-weight: 500; }
+  .how ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .how li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; font-size: 13px; color: var(--text-2); }
+  .how li b { display: block; color: var(--text); font-weight: 500; }
+  .how .n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg-alt); font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .how .cost { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+
+  /* The editor: form on the left, poster large on the right */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+  .form { display: grid; gap: 16px; }
+  .aside { position: sticky; top: 92px; display: grid; gap: 12px; }
+  .sec { padding: 20px 24px; scroll-margin-top: 96px; }
+  .sec h2 { margin: 0; font: 500 18px/1.3 var(--serif); }
+  .sec .sub { margin: 2px 0 16px; font-size: 13px; color: var(--muted); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .full { grid-column: 1 / -1; }
+  .field { display: grid; gap: 6px; align-content: start; }
+  .field label { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .req { color: var(--bad); }
+  .input { width: 100%; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background-color 0.3s var(--ease); }
+  textarea.input { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; }
+  select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 16px, calc(100% - 11px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
+  .input:focus { outline: none; border-color: var(--gold-text); box-shadow: 0 0 0 3px var(--gold-soft); }
+  .input.unsure { border-color: rgba(180, 83, 9, 0.55); background-color: #fffaf3; }
+  .input.ai-filled { animation: filled 1.2s var(--ease); }
+  @keyframes filled { 0% { background-color: var(--gold-soft); } 100% { background-color: var(--card); } }
+  .hint { font-size: 12px; color: var(--muted); }
+  .check-this { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--warn); }
+  .check-this button { border: 0; background: var(--warn-soft); color: var(--warn); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .ai-tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: var(--gold-soft); color: var(--gold-text); font-size: 11px; font-weight: 500; }
+  .seg-apply { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
+  .seg-apply button { height: 40px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); cursor: pointer; font-weight: 500; font-size: 13px; }
+  .seg-apply button[aria-pressed="true"] { border-color: var(--gold); background: #fffbf2; box-shadow: inset 0 0 0 1px var(--gold); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line-strong); font-size: 13px; cursor: pointer; background: var(--card); }
+  .chip input { accent-color: var(--gold); }
+  .chip:has(input:checked) { border-color: var(--gold); background: #fffbf2; }
+  .points { display: grid; gap: 6px; }
+  .point { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: center; }
+  .point .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--bg-alt); font-size: 11px; color: var(--muted); }
+  .add-point { justify-self: start; margin-left: 32px; }
+
+  /* Deadline card */
+  .deadline { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+  .tile { display: grid; place-items: center; align-content: center; gap: 2px; width: 104px; height: 104px; border-radius: 12px; background: var(--bg-alt); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }
+  .tile small { font-size: 12px; color: var(--muted); }
+  .tile b { font: 500 40px/1 var(--serif); }
+  .tile.empty b { font: 400 13px/1.3 var(--sans); color: var(--muted); }
+  .left { margin: 0; font-size: 16px; font-weight: 500; }
+  .left small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .quick .input { width: 160px; height: 30px; font-size: 13px; }
+  .open-ended { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+
+  /* The AI's work, shown at the top of the form */
+  .ai-card { padding: 16px 20px; display: grid; gap: 12px; }
+  .ai-card-head { display: flex; align-items: center; gap: 10px; }
+  .ai-card-head h3 { margin: 0; font-size: 15px; font-weight: 500; }
+  .ai-card-head .t { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .stages { display: grid; gap: 8px; }
+  .stage { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .stage .dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); flex: none; }
+  .stage.done { color: var(--text-2); }
+  .stage.done .dot { background: var(--good); box-shadow: none; color: #fff; }
+  .stage.done .dot svg { width: 11px; height: 11px; stroke-width: 2.4; }
+  .stage.now { color: var(--text); font-weight: 500; }
+  .stage.now .dot { box-shadow: none; }
+  .bar-track { height: 4px; border-radius: 2px; background: var(--line-strong); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: var(--gold); transition: width 0.4s linear; }
+  .found { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+  .found .ok { color: var(--good); display: inline-flex; align-items: center; gap: 6px; }
+  .found .warn { color: var(--warn); display: inline-flex; align-items: center; gap: 6px; }
+  .found a { color: var(--warn); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .caption { display: grid; gap: 6px; }
+  .caption textarea { min-height: 60px; font-size: 13px; }
+  .caption-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .several { padding: 14px 16px; border-radius: 10px; background: var(--gold-soft); display: grid; gap: 10px; }
+  .several b { font-weight: 500; }
+  .several .picks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .several .picks button { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--gold-border); background: var(--card); font-size: 13px; cursor: pointer; }
+  .several .picks button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #fff; }
+  .several .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+
+  /* Skeleton while the AI reads */
+  .reading .form .input, .reading .form .tile, .reading .form .chip, .reading .form .seg-apply button { color: transparent; border-color: transparent; background: linear-gradient(90deg, #efedea 0%, #f7f6f4 40%, #efedea 80%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; box-shadow: none; }
+  .reading .form .input::placeholder { color: transparent; }
+  .reading .form .tile * , .reading .form .chip * { visibility: hidden; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+  /* Sections list */
+  .index { padding: 6px; }
+  .index a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+  .index a:hover, .index a.on { background: var(--bg-alt); color: var(--text); }
+  .index .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+  .index .dot.ok { background: var(--good); }
+  .index .dot.warn { background: var(--warn); }
+  .index .state { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .index .state.ok { color: var(--good); }
+  .index .state.warn { color: var(--warn); }
+
+  /* Poster panel */
+  .poster-panel { padding: 12px; }
+  .switch { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--bg-alt); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 12px; }
+  .switch button { flex: 1; height: 30px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 27, 25, 0.06); }
+  .poster { position: relative; aspect-ratio: 4 / 5; max-height: calc(100vh - 330px); margin: 0 auto; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: #fff; background: linear-gradient(#1f4e8c, #173b6a); cursor: zoom-in; }
+  .poster .p-logo { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.9; }
+  .poster .p-h { font: 600 30px/1.05 var(--serif); }
+  .poster .p-list { display: grid; gap: 4px; margin: 6px 0; }
+  .poster .p-list span { display: block; padding: 4px 10px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); font-size: 12px; font-weight: 500; }
+  .poster .p-m { font-size: 11px; opacity: 0.9; max-width: 30ch; }
+  .poster-empty { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; border: 1px dashed var(--line-strong); border-radius: 8px; text-align: center; color: var(--muted); font-size: 13px; }
+  .scan::before { content: ""; position: absolute; left: 0; right: 0; top: -30%; height: 30%; z-index: 1; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0)); animation: scan 1.6s var(--ease) infinite; }
+  @keyframes scan { to { top: 100%; } }
+  .poster-acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .poster-acts small { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .site-card { padding: 16px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 6px; }
+  .site-card .logo { width: 40px; height: 40px; border-radius: 8px; background: #1f4e8c; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .site-card b { font: 500 18px/1.2 var(--serif); }
+  .site-card small { color: var(--muted); font-size: 13px; }
+  .lightbox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20, 19, 18, 0.78); cursor: zoom-out; }
+  .lightbox .poster { width: min(560px, 80vw); max-height: none; cursor: zoom-out; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 70; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; padding: 10px 16px; border-radius: 10px; background: var(--text); color: #fff; font-size: 13px; transition: opacity 0.2s var(--ease), transform 0.2s var(--ease); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .note { margin: 32px 0 0; padding: 12px 16px; border-radius: 10px; font-size: 13px; color: var(--text-2); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+  .demo { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .fade-in { animation: fade 0.3s var(--ease) both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @media (max-width: 1100px) { .layout, .start { grid-template-columns: 1fr; } .aside { position: static; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+  <symbol id="img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+</svg>
+<div class="shell">
+  <aside class="side" aria-label="Admin menu">
+    <div class="brand"><span class="mark">J</span><span class="word">Jay<span>CVS</span></span></div>
+    <nav class="nav">
+      <a href="#">Dashboard</a>
+      <p class="nav-label">Orders</p>
+      <a href="#">Orders</a><a href="#">Team</a><a href="#">Finance</a><a href="#">AI</a>
+      <p class="nav-label">Jobs board</p>
+      <a href="job-board.html">Job board</a><a href="bulk-post.html">Bulk post</a><a href="#" aria-current="page">Post a job</a><a href="#">Company logos</a>
+      <p class="nav-label">Website</p>
+      <a href="#">Website content</a>
+    </nav>
+    <div class="side-foot"><span class="avatar">GN</span><span><b style="font-weight:500">Glenn Ngio</b><small>Owner</small></span></div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="bar">
+      <div class="titles">
+        <div class="crumbs">Dashboard / Job board / Post a job</div>
+        <h1 id="bar-title" class="placeholder">Post a job</h1>
+      </div>
+      <div class="acts" id="bar-acts" hidden>
+        <span class="todo-note" id="todo-note"></span>
+        <button class="btn btn-quiet" id="draft">Save as draft</button>
+        <button class="btn btn-primary" id="publish">Publish job</button>
+      </div>
+    </div>
+
+    <!-- START: one clear way in -->
+    <section id="start" class="start">
+      <div class="card start-main">
+        <h2>Start with the poster</h2>
+        <p>The AI reads it and fills in the job for you. You check it against the poster, then publish</p>
+        <label class="drop" id="drop">
+          <span class="drop-ic"><svg class="i"><use href="#up"/></svg></span>
+          <strong>Drop the poster here, or click to choose</strong>
+          <small>A screenshot, photo or PDF from WhatsApp, LinkedIn or Facebook. You can also paste it with Ctrl+V</small>
+          <span class="btn btn-primary" style="margin-top:6px">Choose the poster</span>
+        </label>
+        <div class="or">or</div>
+        <div class="type-it"><button class="btn btn-quiet" id="type-it">Type the job in yourself</button></div>
+      </div>
+      <aside class="card how">
+        <h3>How it works</h3>
+        <ol>
+          <li><span class="n">1</span><span><b>Add the poster</b>And paste the caption that came with it if it has links. The AI opens them too</span></li>
+          <li><span class="n">2</span><span><b>The AI fills in the job</b>Title, company, county, deadline, how to apply, and the details. About 10 seconds</span></li>
+          <li><span class="n">3</span><span><b>Check and publish</b>Anything it wasn't sure of is marked in orange. A poster with several jobs lets you send the rest to Bulk post</span></li>
+        </ol>
+        <p class="cost">About 2,030 AI tokens a poster · 13,850,994 left</p>
+      </aside>
+    </section>
+
+    <!-- THE EDITOR -->
+    <section id="editor" class="layout" hidden>
+      <div class="form">
+        <!-- The AI's work -->
+        <div class="card ai-card" id="ai-card"></div>
+
+        <div class="card sec" id="s-job">
+          <h2>The job</h2>
+          <p class="sub">What it is, who's hiring and where</p>
+          <div class="fields">
+            <div class="field full"><label>Job title <span class="req">*</span></label><input class="input" data-k="title" placeholder="e.g. I.T Specialist"></div>
+            <div class="field"><label>Company <span class="req">*</span></label><input class="input" data-k="company" placeholder="e.g. Kilimall"><span class="hint">If the poster hides the name, describe it, e.g. "Private hospital, Nairobi"</span></div>
+            <div class="field"><label>Company logo</label><div style="display:flex;gap:8px;align-items:center"><span class="tile" style="width:36px;height:36px;border-radius:8px"><b style="font:600 11px/1 var(--sans)" id="logo-init">?</b></span><button class="btn btn-sm">Add logo</button></div></div>
+            <div class="field" id="f-county"><label>County <span class="req">*</span></label><input class="input" data-k="county" placeholder="Type a county, e.g. Machakos"></div>
+            <div class="field"><label>Town or area</label><input class="input" data-k="town" placeholder="e.g. Upper Hill"></div>
+            <div class="field"><label>Category</label><select class="input" data-k="category"><option value="">Choose a category</option><option>Healthcare</option><option>Finance</option><option>Engineering</option></select></div>
+            <div class="field"><label>Job type</label><select class="input" data-k="type"><option>Full-time</option><option>Contract</option><option>Internship</option></select></div>
+            <div class="field"><label>Salary</label><input class="input" data-k="salary" placeholder="Only if the poster says, e.g. KES 60,000"></div>
+            <div class="field"><label>Work setting</label><select class="input" data-k="setting"><option>On-site</option><option>Hybrid</option><option>Remote</option></select></div>
+          </div>
+        </div>
+
+        <div class="card sec" id="s-deadline">
+          <h2>Deadline</h2>
+          <p class="sub">The job comes off the website by itself after this day</p>
+          <div class="deadline">
+            <div class="tile empty" id="tile"><b>No date yet</b></div>
+            <div>
+              <p class="left" id="left">Set the closing day<small>Take it from the poster</small></p>
+              <div class="quick">
+                <button class="btn btn-sm" data-add="7">+7 days</button><button class="btn btn-sm" data-add="14">+14 days</button><button class="btn btn-sm" data-add="30">+30 days</button>
+                <input class="input" type="date" id="date" data-k="deadline">
+              </div>
+              <div id="deadline-check"></div>
+              <label class="open-ended"><input type="checkbox" id="open-ended"> Open until filled: no deadline, it closes by itself 30 days after posting</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card sec" id="s-apply">
+          <h2>How to apply</h2>
+          <p class="sub">How the employer wants applications. Only the fields you need show</p>
+          <div class="seg-apply" id="apply-seg">
+            <button aria-pressed="true">Email</button><button aria-pressed="false">Online link</button><button aria-pressed="false">WhatsApp</button><button aria-pressed="false">In person</button><button aria-pressed="false">Other</button>
+          </div>
+          <div class="fields">
+            <div class="field"><label>Send applications to <span class="req">*</span></label><input class="input" data-k="email" placeholder="recruitment@company.com"></div>
+            <div class="field"><label>Email subject line</label><input class="input" data-k="subject" placeholder="e.g. I.T SPECIALIST"></div>
+            <div class="field full"><label>What to send</label>
+              <div class="chips">
+                <label class="chip"><input type="checkbox" checked data-c="cv"> CV</label><label class="chip"><input type="checkbox" data-c="cover"> Cover letter</label><label class="chip"><input type="checkbox" data-c="cert"> Certificates</label><label class="chip"><input type="checkbox"> ID copy</label><label class="chip"><input type="checkbox"> Portfolio / GitHub</label><label class="chip"><input type="checkbox"> Testimonials</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card sec" id="s-details">
+          <h2>Details</h2>
+          <p class="sub">Written text helps people find the job on Google. One point per row</p>
+          <div class="fields">
+            <div class="field full"><label>About the role</label><textarea class="input" data-k="about" placeholder="One or two sentences about the job"></textarea></div>
+            <div class="field full"><label>Responsibilities</label><div class="points" id="resp"><div class="point"><span class="n">1</span><input class="input" placeholder="Add the first responsibility"></div></div><button class="btn btn-sm btn-quiet add-point">+ Add a responsibility</button></div>
+            <div class="field full"><label>Requirements</label><div class="points" id="reqs"><div class="point"><span class="n">1</span><input class="input" placeholder="Add the first requirement"></div></div><button class="btn btn-sm btn-quiet add-point">+ Add a requirement</button></div>
+            <div class="field full"><label>Where did you find this advert?</label><input class="input" data-k="source" placeholder="e.g. Company's LinkedIn page"><span class="hint">Shown on the job page so readers can see the original source</span></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="aside">
+        <nav class="card index" id="index"></nav>
+        <div class="card poster-panel">
+          <div class="switch"><button aria-pressed="true" data-v="poster">Poster</button><button aria-pressed="false" data-v="site">On the website</button></div>
+          <div id="poster-view"></div>
+          <div id="site-view" hidden></div>
+          <div class="poster-acts" id="poster-acts"></div>
+        </div>
+      </aside>
+    </section>
+
+    <p class="note"><span class="demo">Preview only, not the live admin. Try it: click the drop zone to add a sample poster (it lists 3 jobs, and the AI isn't sure of one field), or Type the job in yourself. <a href="#" id="restart" style="color:var(--gold-text);font-weight:500">Start again</a></span></p>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const TODAY = new Date("2026-12-02T00:00:00");
+  const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const day = (d) => d.toLocaleDateString("en-GB", { weekday: "long" });
+
+  // What the AI "reads" from the sample poster: 3 jobs
+  const JOBS = [
+    { title: "Clinical Officer", company: "Aga Khan University Hospital", county: "Nairobi County", town: "Parklands", category: "Healthcare", type: "Full-time", salary: "", setting: "On-site", deadline: "2026-12-20", email: "careers@akuh.org", subject: "CLINICAL OFFICER", about: "Aga Khan University Hospital is hiring a Clinical Officer for its outpatient clinic in Parklands, Nairobi.", resp: ["See and treat outpatients", "Keep accurate patient records", "Refer complex cases to doctors"], reqs: ["Diploma in Clinical Medicine", "Registered with the Clinical Officers Council", "2 years' experience"], source: "Company's LinkedIn page", cover: true, cert: true },
+    { title: "Registered Nurse", company: "Aga Khan University Hospital", county: "Nairobi County", town: "Parklands", category: "Healthcare", type: "Full-time", deadline: "2026-12-20", email: "careers@akuh.org", subject: "REGISTERED NURSE", about: "A Registered Nurse for the medical ward.", resp: ["Care for patients on the ward"], reqs: ["Diploma or degree in Nursing"], source: "Company's LinkedIn page" },
+    { title: "Pharmacy Technologist", company: "Aga Khan University Hospital", county: "Nairobi County", town: "Parklands", category: "Healthcare", type: "Contract", deadline: "2026-12-20", email: "careers@akuh.org", subject: "PHARMACY TECHNOLOGIST", about: "A Pharmacy Technologist for the hospital pharmacy.", resp: ["Dispense medicines"], reqs: ["Diploma in Pharmacy"], source: "Company's LinkedIn page" },
+  ];
+  let state = "start", poster = false, picked = 0, sentOthers = false, unsure = ["salary"], view = "poster";
+
+  function show(id) { ["start", "editor"].forEach((x) => ($(x).hidden = x !== id)); }
+
+  // ---------- poster panel ----------
+  function drawPoster(scan = false) {
+    $("poster-view").innerHTML = poster
+      ? `<div class="poster${scan ? " scan" : ""}" id="poster"><div class="p-logo">AGA KHAN UNIVERSITY HOSPITAL, NAIROBI</div><div class="p-h">We are hiring</div><div class="p-list"><span>Clinical Officer</span><span>Registered Nurse</span><span>Pharmacy Technologist</span></div><div class="p-m">Send your CV, cover letter and certificates to careers@akuh.org by 20th December 2026, quoting the position in the subject line</div></div>`
+      : `<div class="poster-empty"><svg class="i" style="width:24px;height:24px"><use href="#img"/></svg>No poster with this job<button class="btn btn-sm" id="add-poster">Add the poster</button></div>`;
+    $("poster-acts").innerHTML = poster ? `<button class="btn btn-sm" id="reread"><svg class="i"><use href="#spark"/></svg>Read again</button><button class="btn btn-sm btn-quiet">Replace</button><small>Click to enlarge</small>` : "";
+    const p = $("poster");
+    if (p) p.onclick = () => { const lb = document.createElement("div"); lb.className = "lightbox"; lb.innerHTML = p.outerHTML.replace(" scan", ""); lb.onclick = () => lb.remove(); document.body.appendChild(lb); };
+    if ($("add-poster")) $("add-poster").onclick = startReading;
+    if ($("reread")) $("reread").onclick = () => startReading(true);
+  }
+  function drawSite() {
+    const v = (k) => document.querySelector(`[data-k="${k}"]`)?.value;
+    $("site-view").innerHTML = `<div class="site-card"><span class="logo">${esc((v("company") || "?").slice(0, 2).toUpperCase())}</span><b>${esc(v("title") || "Job title")}</b><small>${esc(v("company") || "Company")}</small><small>${esc(v("county") || "Location")} · ${esc(v("type") || "Full-time")}</small><small>${v("deadline") ? "Deadline " + fmt(new Date(v("deadline") + "T00:00:00")) : $("open-ended").checked ? "Open until filled" : "No deadline yet"}</small></div>`;
+  }
+  document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+    view = b.dataset.v;
+    document.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("poster-view").hidden = view !== "poster"; $("poster-acts").hidden = view !== "poster"; $("site-view").hidden = view !== "site";
+    drawSite();
+  }));
+
+  // ---------- section index + what's left ----------
+  const val = (k) => (document.querySelector(`[data-k="${k}"]`)?.value || "").trim();
+  function status() {
+    return [
+      ["s-job", "The job", val("title") && val("company") && val("county") ? (unsure.length ? "warn" : "ok") : "todo"],
+      ["s-deadline", "Deadline", val("deadline") || $("open-ended").checked ? "ok" : "todo"],
+      ["s-apply", "How to apply", val("email") ? "ok" : "todo"],
+      ["s-details", "Details", val("about") ? "ok" : "optional"],
+    ];
+  }
+  function drawIndex() {
+    const st = status();
+    $("index").innerHTML = st.map(([id, label, s]) => `<a data-go="${id}"><span class="dot ${s === "ok" ? "ok" : s === "warn" ? "warn" : ""}"></span>${label}<span class="state ${s === "ok" ? "ok" : s === "warn" ? "warn" : ""}">${s === "ok" ? "Done" : s === "warn" ? "Check 1 field" : s === "optional" ? "Optional" : "To do"}</span></a>`).join("");
+    const left = st.filter(([, , s]) => s === "todo").length;
+    $("todo-note").textContent = left ? `${left} part${left > 1 ? "s" : ""} to fill in before publishing` : unsure.length ? "1 field to check" : "Ready to publish";
+    const t = val("title");
+    $("bar-title").textContent = t || "Post a job";
+    $("bar-title").className = t ? "" : "placeholder";
+    drawDeadline();
+    if (view === "site") drawSite();
+  }
+  $("index").addEventListener("click", (e) => { const a = e.target.closest("[data-go]"); if (a) $(a.dataset.go).scrollIntoView({ behavior: "smooth", block: "start" }); });
+  document.addEventListener("input", (e) => { if (e.target.closest("#editor")) drawIndex(); });
+  document.addEventListener("change", (e) => { if (e.target.closest("#editor")) drawIndex(); });
+
+  function drawDeadline() {
+    const v = val("deadline");
+    const open = $("open-ended").checked;
+    $("date").disabled = open;
+    if (open) { $("tile").className = "tile"; $("tile").innerHTML = `<small>Closes</small><b style="font-size:22px">30 days</b><small>after posting</small>`; $("left").innerHTML = `Open until filled<small>Comes off on ${fmt(new Date(TODAY.getTime() + 30 * 864e5))} unless you keep it open</small>`; return; }
+    if (!v) { $("tile").className = "tile empty"; $("tile").innerHTML = "<b>No date yet</b>"; $("left").innerHTML = "Set the closing day<small>Take it from the poster</small>"; return; }
+    const d = new Date(v + "T00:00:00"), days = Math.round((d - TODAY) / 864e5);
+    $("tile").className = "tile";
+    $("tile").innerHTML = `<small>${day(d)}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</small>`;
+    $("left").innerHTML = `${days < 0 ? "Already closed" : days === 0 ? "Closes today" : days + " days left"}<small>Closes on ${day(d)}, ${fmt(d)}</small>`;
+  }
+  document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => {
+    const base = val("deadline") ? new Date(val("deadline") + "T00:00:00") : TODAY;
+    const d = new Date(base.getTime() + Number(b.dataset.add) * 864e5);
+    $("date").value = d.toISOString().slice(0, 10); drawIndex();
+  }));
+  $("apply-seg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; [...$("apply-seg").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); };
+
+  // ---------- the AI reading ----------
+  const STAGES = ["Sending the poster", "Opening the company's page", "Reading the text", "Filling in the job", "Checking for scam signs"];
+  async function startReading(again = false) {
+    poster = true; state = "reading";
+    show("editor"); $("bar-acts").hidden = false;
+    document.body.classList.add("reading");
+    drawPoster(true);
+    drawIndex();
+    const t0 = Date.now();
+    const draw = (at, pct) => {
+      $("ai-card").innerHTML = `
+        <div class="ai-card-head"><span class="spin"></span><h3>${again ? "Reading the poster again" : "The AI is reading the poster"}</h3><span class="t num">About ${Math.max(1, 10 - Math.round((Date.now() - t0) / 1000))} seconds left</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="stages">${STAGES.map((s, i) => `<div class="stage ${i < at ? "done" : i === at ? "now" : ""}"><span class="dot">${i < at ? '<svg class="i"><use href="#ok"/></svg>' : i === at ? '<span class="spin"></span>' : ""}</span>${s}${i === 1 ? ' <span class="hint">(the caption had a link)</span>' : ""}</div>`).join("")}</div>`;
+    };
+    for (let i = 0; i < STAGES.length; i++) { draw(i, Math.round((i / STAGES.length) * 95)); await sleep(1100 + Math.random() * 700); }
+    draw(STAGES.length, 100); await sleep(300);
+    document.body.classList.remove("reading");
+    drawPoster(false);
+    fill(JOBS[picked], true);
+    state = "filled";
+    drawAiDone();
+  }
+
+  function fill(job, animate) {
+    Object.entries(job).forEach(([k, v]) => {
+      const el = document.querySelector(`[data-k="${k}"]`);
+      if (!el || Array.isArray(v) || typeof v === "boolean") return;
+      el.value = v;
+      if (animate) { el.classList.remove("ai-filled"); void el.offsetWidth; el.classList.add("ai-filled"); }
+    });
+    $("logo-init").textContent = job.company.split(" ").map((w) => w[0]).slice(0, 2).join("");
+    const pts = (list, id) => ($(id).innerHTML = list.map((t, i) => `<div class="point"><span class="n">${i + 1}</span><input class="input${animate ? " ai-filled" : ""}" value="${esc(t)}"></div>`).join(""));
+    pts(job.resp, "resp"); pts(job.reqs, "reqs");
+    document.querySelector('[data-c="cover"]').checked = !!job.cover;
+    document.querySelector('[data-c="cert"]').checked = !!job.cert;
+    // The AI wasn't sure about the salary: the poster doesn't give one
+    const sal = document.querySelector('[data-k="salary"]');
+    sal.classList.toggle("unsure", unsure.includes("salary"));
+    sal.parentElement.querySelector(".check-this")?.remove();
+    if (unsure.includes("salary")) sal.insertAdjacentHTML("afterend", `<span class="check-this">Not on the poster, so left empty <button data-ok="salary">Looks right</button></span>`);
+    $("deadline-check").innerHTML = `<p class="hint" style="margin:8px 0 0">Read from the poster: "by 20th December 2026"</p>`;
+    drawIndex();
+  }
+  document.addEventListener("click", (e) => {
+    const ok = e.target.closest("[data-ok]");
+    if (!ok) return;
+    unsure = unsure.filter((f) => f !== ok.dataset.ok);
+    const sal = document.querySelector('[data-k="salary"]');
+    sal.classList.remove("unsure"); ok.parentElement.remove();
+    drawAiDone(); drawIndex();
+  });
+
+  function drawAiDone() {
+    const others = JOBS.length - 1;
+    $("ai-card").className = "card ai-card fade-in";
+    $("ai-card").innerHTML = `
+      <div class="ai-card-head"><svg class="i" style="color:var(--good)"><use href="#ok"/></svg><h3>The AI filled in the job from the poster</h3><span class="t">Read in 7s</span></div>
+      <div class="found">
+        <span class="ok"><svg class="i"><use href="#ok"/></svg>No scam signs found</span>
+        <span class="ok"><svg class="i"><use href="#ok"/></svg>Deadline found: 20 Dec 2026</span>
+        ${unsure.length ? `<span class="warn"><svg class="i"><use href="#alert"/></svg><a data-jump="salary">1 field to check: Salary</a></span>` : `<span class="ok"><svg class="i"><use href="#ok"/></svg>Everything checked</span>`}
+      </div>
+      <div class="several">
+        <div><b>This poster lists ${JOBS.length} jobs.</b> The form has the one you pick</div>
+        <div class="picks">${JOBS.map((j, i) => `<button aria-pressed="${i === picked}" data-pick="${i}" ${sentOthers ? "disabled" : ""}>${i + 1}. ${esc(j.title)}</button>`).join("")}</div>
+        <div class="row">${sentOthers ? `<svg class="i" style="color:var(--good)"><use href="#ok"/></svg>The other ${others} are waiting in <a href="bulk-post.html" style="color:var(--gold-text);font-weight:500">Bulk post</a>, already read. Publish this one here` : `<button class="btn btn-sm" id="send-others">Put the other ${others} in Bulk post</button>They'll be waiting there, already read`}</div>
+      </div>
+      <details class="caption"><summary style="cursor:pointer;font-size:13px;color:var(--text-2)">Text that came with the poster (1 link the AI opened)</summary>
+        <textarea class="input">We're hiring at AKUH! Apply here: https://akuh.org/careers</textarea>
+        <div class="caption-row"><button class="btn btn-sm" id="reread2"><svg class="i"><use href="#spark"/></svg>Read again with this text</button>About 2,030 AI tokens</div>
+      </details>`;
+  }
+  $("ai-card").addEventListener("click", async (e) => {
+    const p = e.target.closest("[data-pick]");
+    if (p) { picked = Number(p.dataset.pick); unsure = picked === 0 ? unsure : []; fill(JOBS[picked], true); drawAiDone(); return; }
+    if (e.target.closest("#send-others")) {
+      const b = $("send-others"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Adding…';
+      await sleep(1000); sentOthers = true; drawAiDone(); return;
+    }
+    if (e.target.closest("#reread2")) return startReading(true);
+    const j = e.target.closest("[data-jump]");
+    if (j) { const el = document.querySelector(`[data-k="${j.dataset.jump}"]`); el.scrollIntoView({ behavior: "smooth", block: "center" }); el.focus({ preventScroll: true }); }
+  });
+
+  // ---------- typing it in ----------
+  $("type-it").onclick = () => {
+    poster = false; state = "filled";
+    show("editor"); $("bar-acts").hidden = false;
+    $("ai-card").className = "card ai-card fade-in";
+    $("ai-card").innerHTML = `<div class="ai-card-head"><svg class="i" style="color:var(--gold-text)"><use href="#spark"/></svg><h3>Have the poster after all?</h3></div><div class="found" style="color:var(--text-2)">Add it on the right and the AI fills in the job for you <button class="btn btn-sm" id="late-poster">Add the poster</button></div>`;
+    $("late-poster").onclick = startReading;
+    unsure = [];
+    drawPoster(); drawIndex();
+    document.querySelector('[data-k="title"]').focus();
+  };
+  $("drop").onclick = (e) => { e.preventDefault(); startReading(); };
+  ["dragenter", "dragover"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); if (t === "drop") startReading(); }));
+
+  // ---------- publish ----------
+  function toast(t) { $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => $("toast").classList.remove("show"), 3500); }
+  $("publish").onclick = async () => {
+    const todo = status().find(([, , s]) => s === "todo");
+    if (todo) { $(todo[0]).scrollIntoView({ behavior: "smooth", block: "start" }); return toast(`Fill in ${todo[1]} first`); }
+    const b = $("publish"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Publishing…';
+    await sleep(1100); b.disabled = false; b.textContent = "Publish job";
+    toast("Published. On the real site this opens the \"Live on the website now\" page with the WhatsApp post");
+  };
+  $("draft").onclick = async () => { const b = $("draft"); b.innerHTML = '<span class="spin"></span>Saving…'; await sleep(700); b.textContent = "Save as draft"; toast("Saved as a draft. It isn't on the website yet"); };
+  $("restart").onclick = (e) => { e.preventDefault(); location.reload(); };
+</script>
+</body>
+</html>
