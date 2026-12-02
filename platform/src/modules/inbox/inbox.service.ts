@@ -110,7 +110,10 @@ export async function readClaimedItem(tenantId: string, item: ItemRow, memberId:
     let answer: Awaited<ReturnType<typeof readJobPoster>>;
     let pageText = "";
     if (fromPage) {
-      const page = await openJobPage(tenantId, item.pageUrl!);
+      // A job from an employer's job feed comes with its advert: the page isn't opened
+      const page: JobPage = item.advertText
+        ? { kind: "text", url: item.pageUrl!, text: item.advertText }
+        : await openJobPage(tenantId, item.pageUrl!);
       pageText = page.kind === "text" ? page.text : "";
       answer = await readJobPage(page, item.source, today);
       // A PDF advert is kept, to show beside the details and offer with the published job

@@ -2,7 +2,7 @@
 // robots.txt allows it and the page lists its links without needing a browser). The owner ticks the
 // ones wanted; each is tested again when added, so a page that has since changed is caught then.
 
-export type StarterGroup = "Government" | "Banks & employers" | "NGOs & research";
+export type StarterGroup = "Government" | "Banks & employers" | "NGOs & research" | "Tech companies";
 
 export type StarterSource = { id: string; name: string; url: string; group: StarterGroup };
 
@@ -89,6 +89,39 @@ export const STARTER_SOURCES: StarterSource[] = [
   { id: "amref", name: "Amref careers", url: "https://amref.org/careers/", group: "NGOs & research" },
   { id: "ilri", name: "ILRI jobs", url: "https://www.ilri.org/join-us/jobs-careers", group: "NGOs & research" },
   { id: "kwtrp", name: "KEMRI-Wellcome careers", url: "https://kemri-wellcome.org/careers/", group: "NGOs & research" },
+
+  // Tech companies hiring in Kenya, checked 2026-12-02. Most are read from the employer's official job
+  // feed (Greenhouse, Lever, Ashby, Breezy: see feeds.ts); Ajua and iHub's SmartRecruiters pages are
+  // read as web pages (SmartRecruiters' feed asks robots to stay out).
+  { id: "mkopa", name: "M-KOPA careers", url: "https://jobs.ashbyhq.com/m-kopa", group: "Tech companies" },
+  {
+    id: "oneacrefund",
+    name: "One Acre Fund careers",
+    url: "https://job-boards.greenhouse.io/oneacrefund",
+    group: "Tech companies",
+  },
+  { id: "ajua", name: "Ajua careers", url: "https://careers.smartrecruiters.com/Ajua", group: "Tech companies" },
+  {
+    id: "zipline",
+    name: "Zipline careers",
+    url: "https://job-boards.greenhouse.io/flyzipline",
+    group: "Tech companies",
+  },
+  { id: "turaco", name: "Turaco careers", url: "https://turaco.breezy.hr", group: "Tech companies" },
+  {
+    id: "moniepoint",
+    name: "Moniepoint careers",
+    url: "https://job-boards.greenhouse.io/moniepoint",
+    group: "Tech companies",
+  },
+  {
+    id: "apollo",
+    name: "Apollo Agriculture careers",
+    url: "https://jobs.lever.co/apolloagriculture",
+    group: "Tech companies",
+  },
+  { id: "jumia", name: "Jumia careers", url: "https://job-boards.greenhouse.io/jumia", group: "Tech companies" },
+  { id: "ihub", name: "iHub careers", url: "https://careers.smartrecruiters.com/ihub", group: "Tech companies" },
 ];
 
-export const STARTER_GROUPS: StarterGroup[] = ["Government", "Banks & employers", "NGOs & research"];
+export const STARTER_GROUPS: StarterGroup[] = ["Tech companies", "Government", "Banks & employers", "NGOs & research"];

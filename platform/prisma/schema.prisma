@@ -944,6 +944,8 @@ model InboxItem {
   source          String      @default("Uploaded")
   // The job advert's own page (a web page or a PDF), when it came from a job source
   pageUrl         String?
+  // A job from an employer's official job feed: the advert as the feed gave it (read instead of the page)
+  advertText      String?
   // A copy of the advert when it is a PDF ("job-adverts" bucket); on approval it goes with the published job
   advertPdfPath   String?
   advertPdfBytes  Int         @default(0)

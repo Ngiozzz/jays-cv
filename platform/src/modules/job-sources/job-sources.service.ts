@@ -5,7 +5,10 @@ import { aiStopped } from "@/modules/ai/tokens";
 import { getTokenBalance } from "@/modules/ai/tokens.service";
 import { recordUsage } from "@/modules/ai/tokens.repo";
 import { createInboxItem } from "@/modules/inbox/inbox.repo";
+import { POSTED_TRUST_DAYS } from "@/modules/ai/find-check";
+import { todayInNairobi } from "@/modules/jobs/jobs.rules";
 import { canonicalUrl, feedLinks, isFeed, pageLinks, type FoundLink } from "./discover";
+import { feedAdvertText, feedFor, openToKenya, parseFeed, recentEnough, type Feed, type FeedJob } from "./feeds";
 import { bodyText, fetchPolitely, isPdf, MAX_PAGE_BYTES, Unreadable, type RobotsCache } from "./fetch";
 import * as repo from "./job-sources.repo";
 import { bannedSite } from "./sites";
@@ -45,6 +48,8 @@ export async function checkSource(
   const robots = options.robots ?? new Map();
   try {
     const banned = await repo.extraBannedSites(tenantId);
+    const feed = feedFor(source.url);
+    if (feed) return await checkFeed(tenantId, source, feed, memberId, banned, robots, options.limit ?? DAILY_LIMIT);
     const found = await findAdverts(tenantId, source, memberId, banned, robots);
     const unseen = found.unseen;
     const jobs = found.jobs.slice(0, options.limit ?? DAILY_LIMIT);
@@ -100,6 +105,100 @@ export async function checkSource(
 }
 
 type SourceRow = NonNullable<Awaited<ReturnType<typeof repo.findSource>>>;
+
+// "M-KOPA careers" → "M-KOPA"
+const companyOf = (sourceName: string) => sourceName.replace(/\s+(careers|jobs|vacancies)$/i, "").trim() || sourceName;
+
+// An employer's official job feed: every open job with its facts, so no AI is needed to find them.
+// Only jobs open to Kenya and posted lately are taken; they come already confirmed (the feed is the
+// employer's own list, with the apply link and posting date as proof), so the AI only reads the details.
+async function checkFeed(
+  tenantId: string,
+  source: SourceRow,
+  feed: Feed,
+  memberId: string | null,
+  banned: string[],
+  robots: RobotsCache,
+  limit: number,
+): Promise<CheckOutcome> {
+  const fetched = await fetchPolitely(feed.apiUrl, {
+    banned,
+    robots,
+    accept: "application/json",
+    maxBytes: MAX_PAGE_BYTES * 3,
+  });
+  let body: unknown;
+  try {
+    body = JSON.parse(bodyText(fetched));
+  } catch {
+    throw new Unreadable("the job feed didn't answer as expected");
+  }
+  const today = todayInNairobi();
+  const all = oncePerFeed(parseFeed(feed.system, body).filter((job) => job.url && job.title));
+  const seen = await repo.seenUrls(
+    tenantId,
+    all.flatMap((job) => [job.url, canonicalUrl(job.url)]),
+  );
+  const unseen = all.filter((job) => !seen.has(job.url) && !seen.has(canonicalUrl(job.url)));
+  const wanted = unseen.filter((job) => openToKenya(job) && recentEnough(job, today, POSTED_TRUST_DAYS));
+  const jobs = wanted.slice(0, limit);
+  const taken = new Set(jobs.map((job) => job.url));
+  const later = new Set(wanted.slice(limit).map((job) => job.url));
+  // Jobs elsewhere or too old are remembered as not wanted; those over today's limit stay for next time
+  await repo.markSeen(tenantId, source.id, [
+    ...unseen
+      .filter((job) => !taken.has(job.url) && !later.has(job.url))
+      .map((job) => ({ url: canonicalUrl(job.url), isJob: false })),
+    ...jobs.map((job) => ({ url: canonicalUrl(job.url), isJob: true })),
+  ]);
+  const company = companyOf(source.name);
+  for (const job of jobs) await createInboxItem(tenantId, feedItem(source, company, job, memberId));
+  await repo.updateSource(tenantId, source.id, {
+    lastCheckedAt: new Date(),
+    lastAdded: jobs.length,
+    lastError: null,
+    failures: 0,
+  });
+  return {
+    ok: true,
+    links: all.length,
+    found: wanted.length,
+    added: jobs.length,
+    waiting: wanted.length - jobs.length,
+  };
+}
+
+function feedItem(source: SourceRow, company: string, job: FeedJob, memberId: string | null) {
+  const apply = `apply on ${company}'s hiring page: ${job.applyUrl}`;
+  return {
+    posterPath: null,
+    posterName: job.title,
+    posterType: "text/html",
+    source: source.name,
+    pageUrl: job.url,
+    jobSourceId: source.id,
+    advertText: job.text ? feedAdvertText(job, company) : null,
+    // The employer's own list is the proof; a job without a posting date still goes to the AI check
+    ...(job.posted
+      ? {
+          aiCheck: "job",
+          aiCheckReason: `From ${company}'s official job list.`,
+          aiCheckedAt: new Date(),
+          proofApply: apply,
+          postedOn: job.posted,
+        }
+      : {}),
+    unsure: [],
+    checked: [],
+    addedById: memberId,
+  };
+}
+
+function oncePerFeed(jobs: FeedJob[]): FeedJob[] {
+  const byKey = new Map<string, FeedJob>();
+  for (const job of jobs) if (!byKey.has(canonicalUrl(job.url))) byKey.set(canonicalUrl(job.url), job);
+  return [...byKey.values()];
+}
 
 // The new job adverts on a source's page: a feed's entries are all adverts; a web page's links are
 // picked by the AI (only links not seen before are sent, so a quiet day costs nothing)
