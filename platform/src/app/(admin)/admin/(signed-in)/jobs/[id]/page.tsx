@@ -5,7 +5,7 @@ import { JobEditor } from "@/components/admin/jobs/JobEditor";
 import { PublishedNotice } from "@/components/admin/jobs/PublishedNotice";
 import { env } from "@/lib/env";
 import { aiPretendMode } from "@/modules/ai/claude";
-import { closingDay, displayStatus, todayInNairobi } from "@/modules/jobs/jobs.rules";
+import { closingDay, displayStatus, postedLabel, todayInNairobi } from "@/modules/jobs/jobs.rules";
 import { getJob, toJobInput } from "@/modules/jobs/jobs.service";
 import { channelPost } from "@/modules/jobs/jobs.share";
 import { posterUrl } from "@/modules/jobs/poster.service";
@@ -26,6 +26,8 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
   const input = toJobInput(job);
   const [poster, companies] = await Promise.all([posterUrl(member.tenant.id, job.id), listCompanies(member)]);
   const today = todayInNairobi();
+  const postedDay = todayInNairobi(job.postedAt);
+  const keptOpenDay = job.keptOpenAt ? todayInNairobi(job.keptOpenAt) : null;
   const status = displayStatus(
     {
       status: job.status,
@@ -59,6 +61,9 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
         posterUrl={poster}
         aiPretend={aiPretendMode}
         companies={companies.map(({ name, logoUrl }) => ({ name, logoUrl }))}
+        autoCloseDay={closingDay(null, postedDay, keptOpenDay)}
+        publicUrl={links.job}
+        postedText={job.status === "PUBLISHED" ? `Posted ${postedLabel(postedDay, today).toLowerCase()}` : null}
       />
     </>
   );

@@ -19,13 +19,16 @@ type Props = {
   onRead: (job: JobInput, unsure: string[], links: LinkResult[]) => void;
   // A new poster was chosen or this one removed: the last reading no longer applies
   onClear: () => void;
+  // Edit job: the poster shows large beside the form, so this section leaves out its own copy and
+  // reports the poster it holds (a new one chosen, or none after Remove)
+  onPoster?: (url: string | null) => void;
 };
 
 type Reading = Extract<ReadPosterResult, { ok: true }>;
 
 // "1. Job poster": upload the advert image (saved with the job) and let the AI fill in the form from
 // it, with the text that was posted with it (whose links are opened too)
-export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }: Props) {
+export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear, onPoster }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(existingUrl);
   const [removed, setRemoved] = useState(false);
@@ -62,7 +65,9 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
     const transfer = new DataTransfer();
     transfer.items.add(small);
     input.current.files = transfer.files;
-    setPreview(URL.createObjectURL(small));
+    const url = URL.createObjectURL(small);
+    setPreview(url);
+    onPoster?.(url);
     setRemoved(false);
     forget();
   };
@@ -76,6 +81,7 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
   const remove = () => {
     if (input.current) input.current.value = "";
     setPreview(null);
+    onPoster?.(null);
     setRemoved(Boolean(existingUrl));
     forget();
   };
@@ -152,13 +158,24 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
   const others = result ? result.jobs.length - 1 : 0;
 
   return (
-    <section className="form-section">
-      <h2>
-        <span className="n">1</span>Job poster <small className="optional">(optional)</small>
-      </h2>
-      <p className="hint">
-        Upload the advert image and let the AI read it for you, or skip this and type the details below.
-      </p>
+    <section className="form-section" id="f-poster">
+      {onPoster ? (
+        <>
+          <h2>The poster</h2>
+          <p className="hint">
+            Shown beside the form. To read it with AI, add the text that came with it if you have it, then read.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>
+            <span className="n">1</span>Job poster <small className="optional">(optional)</small>
+          </h2>
+          <p className="hint">
+            Upload the advert image and let the AI read it for you, or skip this and type the details below.
+          </p>
+        </>
+      )}
 
       <label
         className={dragging ? "dropzone drag" : "dropzone"}
@@ -175,6 +192,7 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
         <small>JPG or PNG, e.g. a screenshot from WhatsApp or Facebook</small>
         <input
           ref={input}
+          id="f-poster-file"
           type="file"
           name="poster"
           accept="image/jpeg,image/png,image/webp"
@@ -185,10 +203,12 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
       {removed && <input type="hidden" name="removePoster" value="on" />}
 
       {preview && (
-        <div className="poster-loaded">
-          <div className={reading ? "poster-thumb scanning" : "poster-thumb"}>
-            <img src={preview} alt="Job poster" />
-          </div>
+        <div className={onPoster ? "poster-loaded no-thumb" : "poster-loaded"}>
+          {!onPoster && (
+            <div className={reading ? "poster-thumb scanning" : "poster-thumb"}>
+              <img src={preview} alt="Job poster" />
+            </div>
+          )}
           <div className="poster-actions">
             <label className="caption-field">
               <span>

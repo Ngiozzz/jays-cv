@@ -2,12 +2,12 @@
 
 import { Icon } from "@/components/icons/Icon";
 import { PointsField } from "@/components/admin/jobs/PointsEditor";
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { deleteJobAction, saveJobAction } from "@/app/(admin)/admin/(signed-in)/jobs/actions";
 import { JobCard } from "@/components/jobs/JobCard";
 import type { LinkResult } from "@/modules/ai/links";
 import { readingReport } from "@/modules/ai/reading-report";
-import type { JobDisplayStatus } from "@/modules/jobs/jobs.rules";
+import { addDays, daysUntil, type JobDisplayStatus } from "@/modules/jobs/jobs.rules";
 import {
   JOB_CATEGORIES,
   JOB_TYPES,
@@ -25,6 +25,7 @@ import { CompanyLogoField, type KnownCompany } from "./CompanyLogoField";
 import { CountyPicker } from "./CountyPicker";
 import { FormField } from "./FormField";
 import { JobStatusPill } from "./JobStatusPill";
+import { PosterPanel } from "./PosterPanel";
 import { PosterSection } from "./PosterSection";
 
 // The input each reading field jumps to from the AI's report
@@ -57,9 +58,18 @@ type Props = {
   posterUrl: string | null;
   aiPretend: boolean;
   companies: KnownCompany[];
+  // The day an "open until filled" job comes off the website by itself
+  autoCloseDay: string;
+  // Edit job only: the job's page on the website, and when it was posted ("Posted today")
+  publicUrl?: string | null;
+  postedText?: string | null;
 };
 
-export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend, companies }: Props) {
+export function JobEditor(props: Props) {
+  const { jobId, initial, status, today, posterUrl, aiPretend, companies, autoCloseDay } = props;
+  // Editing a job that exists: Save stays at the top, the deadline comes first and the poster is shown
+  // large beside the form. Post a job keeps its numbered steps.
+  const editing = jobId !== null;
   const [state, save, saving] = useActionState(saveJobAction.bind(null, jobId), null);
   const [values, setValues] = useState(initial);
   const [live, setLive] = useState(initial);
@@ -71,6 +81,10 @@ export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend,
   const [links, setLinks] = useState<LinkResult[]>([]);
   const fields = useRef<HTMLDivElement>(null);
   const errors = state?.fieldErrors ?? {};
+  // The poster shown beside the form (a new one chosen shows straight away)
+  const [poster, setPoster] = useState(posterUrl);
+  // Something changed since the page opened (shows "Unsaved changes")
+  const [dirty, setDirty] = useState(false);
 
   // Highlight what the AI filled in, until the person edits it (see onInput below)
   useEffect(() => {
@@ -101,6 +115,7 @@ export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend,
 
   // Live preview and checklist follow what's typed
   const readForm = (form: HTMLFormElement) => {
+    if (!dirty) setDirty(true);
     const preview = previewOf(new FormData(form));
     if (preview) setLive(preview);
   };
@@ -113,9 +128,39 @@ export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend,
     startTransition(() => save(data));
   };
 
+  const site = (
+    <JobCard
+      {...live}
+      deadline={live.openEnded ? null : live.deadline}
+      today={today}
+      logoUrl={companies.find((c) => companyKey(c.name) === companyKey(live.company))?.logoUrl}
+    />
+  );
+  const posterSection = (
+    <PosterSection
+      existingUrl={posterUrl}
+      error={errors.poster}
+      aiPretend={aiPretend}
+      onRead={fillFromPoster}
+      onClear={() => setUnsure(null)}
+      onPoster={editing ? setPoster : undefined}
+    />
+  );
+  const hasErrors = Object.keys(errors).length > 0;
+  const deadline = (
+    <DeadlineSection
+      n={editing ? null : 4}
+      initial={values}
+      live={live}
+      today={today}
+      autoCloseDay={autoCloseDay}
+      error={errors.deadline}
+    />
+  );
+
   return (
     <form
-      className="post-layout"
+      className={editing ? "post-layout is-editing" : "post-layout"}
       noValidate
       onSubmit={submit}
       onInput={(e) => {
@@ -127,31 +172,64 @@ export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend,
         readForm(e.currentTarget);
       }}
     >
+      {editing && (
+        <>
+          <div className="editor-bar">
+            <h1>{live.title || "Untitled job"}</h1>
+            <div className="editor-bar-acts">
+              {hasErrors ? (
+                <span className="editor-errors" role="alert">
+                  Please fix the highlighted fields
+                </span>
+              ) : (
+                dirty && <span className="editor-unsaved">Unsaved changes</span>
+              )}
+              {dirty && (
+                <button type="button" className="btn btn-quiet" onClick={() => window.location.reload()}>
+                  Discard
+                </button>
+              )}
+              <button type="submit" name="intent" value="draft" className="btn btn-ghost" disabled={saving}>
+                {status === "draft" ? "Save as draft" : "Move to drafts"}
+              </button>
+              <button type="submit" name="intent" value="publish" className="btn btn-primary" disabled={saving}>
+                {saving ? "Saving…" : status === "published" ? "Save changes" : "Publish job"}
+              </button>
+            </div>
+          </div>
+          <p className="editor-status">
+            <JobStatusPill status={status} />
+            {props.postedText && <span>{props.postedText}</span>}
+            {live.company && <span>{live.company}</span>}
+            {props.publicUrl && status !== "draft" && (
+              <a href={props.publicUrl} target="_blank" rel="noreferrer">
+                View on the website
+                <Icon name="link" size={14} />
+              </a>
+            )}
+          </p>
+        </>
+      )}
+
       <div className="post-form">
-        <PosterSection
-          existingUrl={posterUrl}
-          error={errors.poster}
-          aiPretend={aiPretend}
-          onRead={fillFromPoster}
-          onClear={() => setUnsure(null)}
-        />
+        {!editing && posterSection}
         {unsure && (
           <AiReport report={readingReport(live, unsure)} links={links} idOf={(key) => FIELD_IDS[key] ?? `f-${key}`} />
         )}
         <div ref={fields} key={fillCount} className="post-fields">
+          {editing && deadline}
           <BasicsSection
+            n={editing ? null : 2}
             initial={values}
             errors={errors}
             company={live.company}
             companies={companies}
             placeUnsure={Boolean(unsure?.includes("location"))}
           />
-          <DetailsSection initial={values} />
-          <DeadlineSection initial={values} openEnded={live.openEnded} error={errors.deadline} />
+          <DetailsSection n={editing ? null : 3} initial={values} />
+          {!editing && deadline}
           <section className="form-section" id="f-apply">
-            <h2>
-              <span className="n">5</span>How to apply
-            </h2>
+            <SectionTitle n={editing ? null : 5}>How to apply</SectionTitle>
             <p className="hint">Choose how the employer wants applications. Only the fields you need will show.</p>
             <ApplyFields initial={values.apply} method={live.apply.method} errors={errors} />
             <div className="fgrid">
@@ -172,43 +250,59 @@ export function JobEditor({ jobId, initial, status, today, posterUrl, aiPretend,
             </div>
           </section>
         </div>
+        {editing && posterSection}
+        {editing && jobId && <DeleteJob jobId={jobId} title={initial.title} />}
       </div>
 
       <aside className="post-aside">
-        <section className="panel panel-body">
-          <p className="preview-label">Live preview</p>
-          <JobCard
-            {...live}
-            deadline={live.openEnded ? null : live.deadline}
-            today={today}
-            logoUrl={companies.find((c) => companyKey(c.name) === companyKey(live.company))?.logoUrl}
-          />
-        </section>
-        <Checklist job={live} />
-        <section className="panel panel-body publish-box">
-          <div className="publish-meta">
-            <span>Status</span>
-            <JobStatusPill status={status} />
-          </div>
-          {Object.keys(errors).length > 0 && (
-            <p className="field-error" role="alert">
-              Please fix the highlighted fields.
-            </p>
-          )}
-          <button type="submit" name="intent" value="publish" className="btn btn-primary" disabled={saving}>
-            {saving ? "Saving…" : status === "published" ? "Save changes" : "Publish job"}
-          </button>
-          <button type="submit" name="intent" value="draft" className="btn btn-ghost" disabled={saving}>
-            {status === "published" || status === "expired" ? "Move to drafts" : "Save as draft"}
-          </button>
-          {jobId && <DeleteJob jobId={jobId} title={initial.title} />}
-        </section>
+        {editing ? (
+          <>
+            <SectionIndex job={live} />
+            <PosterPanel url={poster} site={site} />
+          </>
+        ) : (
+          <>
+            <section className="panel panel-body">
+              <p className="preview-label">Live preview</p>
+              {site}
+            </section>
+            <Checklist job={live} />
+            <section className="panel panel-body publish-box">
+              <div className="publish-meta">
+                <span>Status</span>
+                <JobStatusPill status={status} />
+              </div>
+              {hasErrors && (
+                <p className="field-error" role="alert">
+                  Please fix the highlighted fields.
+                </p>
+              )}
+              <button type="submit" name="intent" value="publish" className="btn btn-primary" disabled={saving}>
+                {saving ? "Saving…" : "Publish job"}
+              </button>
+              <button type="submit" name="intent" value="draft" className="btn btn-ghost" disabled={saving}>
+                Save as draft
+              </button>
+            </section>
+          </>
+        )}
       </aside>
     </form>
   );
 }
 
+// A section's heading; Post a job numbers its steps, Edit job doesn't
+function SectionTitle({ n, children }: { n: number | null; children: ReactNode }) {
+  return (
+    <h2>
+      {n !== null && <span className="n">{n}</span>}
+      {children}
+    </h2>
+  );
+}
+
 type BasicsProps = {
+  n: number | null;
   initial: JobInput;
   errors: Record<string, string>;
   company: string;
@@ -216,17 +310,15 @@ type BasicsProps = {
   placeUnsure: boolean;
 };
 
-function BasicsSection({ initial, errors, company, companies, placeUnsure }: BasicsProps) {
+function BasicsSection({ n, initial, errors, company, companies, placeUnsure }: BasicsProps) {
   const [place, setPlace] = useState<JobPlace>({
     counties: initial.counties,
     town: initial.town,
     country: initial.country,
   });
   return (
-    <section className="form-section">
-      <h2>
-        <span className="n">2</span>The job
-      </h2>
+    <section className="form-section" id="f-sec-job">
+      <SectionTitle n={n}>The job</SectionTitle>
       <p className="hint">What it is, who&apos;s hiring and where.</p>
       <div className="fgrid">
         <FormField id="f-title" label="Job title" required full error={errors.title}>
@@ -300,12 +392,10 @@ function BasicsSection({ initial, errors, company, companies, placeUnsure }: Bas
   );
 }
 
-function DetailsSection({ initial }: { initial: JobInput }) {
+function DetailsSection({ n, initial }: { n: number | null; initial: JobInput }) {
   return (
-    <section className="form-section">
-      <h2>
-        <span className="n">3</span>Details
-      </h2>
+    <section className="form-section" id="f-sec-details">
+      <SectionTitle n={n}>Details</SectionTitle>
       <p className="hint">
         Written text helps people find the job on Google. One point per row: Enter adds the next, and a pasted list
         splits into points.
@@ -357,31 +447,154 @@ function DetailsSection({ initial }: { initial: JobInput }) {
   );
 }
 
-function DeadlineSection({ initial, openEnded, error }: { initial: JobInput; openEnded: boolean; error?: string }) {
+type DeadlineProps = {
+  n: number | null;
+  initial: JobInput;
+  live: JobInput;
+  today: string;
+  autoCloseDay: string;
+  error?: string;
+};
+
+const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const longDay = (iso: string) =>
+  dateOf(iso).toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+const leftText = (days: number) =>
+  days < 0 ? "Already closed" : days === 0 ? "Closes today" : days === 1 ? "1 day left" : `${days} days left`;
+
+// The deadline: the day shown large with the days left, and quick ways to push it back
+function DeadlineSection({ n, initial, live, today, autoCloseDay, error }: DeadlineProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const openEnded = live.openEnded;
+  const day = openEnded ? autoCloseDay : live.deadline;
+  const left = day ? daysUntil(day, today) : null;
+  const urgent = left !== null && left <= 2;
+
+  // +7 days etc. count from the deadline, or from today if it has already passed
+  const push = (days: number) => {
+    const el = input.current;
+    if (!el) return;
+    const from = el.value && el.value > today ? el.value : today;
+    el.value = addDays(from, days);
+    // Tell the form, so the preview and "Unsaved changes" follow
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
   return (
-    <section className="form-section">
-      <h2>
-        <span className="n">4</span>Deadline
-      </h2>
-      <p className="hint">The job hides from the website automatically after this date.</p>
-      <div className="fgrid">
-        <FormField id="f-deadline" label="Application deadline" required={!openEnded} error={error}>
-          <input
-            type="date"
-            id="f-deadline"
-            name="deadline"
-            defaultValue={initial.deadline ?? ""}
-            disabled={openEnded}
-          />
-        </FormField>
-        <div className="f" style={{ justifyContent: "flex-end" }}>
-          <label className="inline-check" style={{ paddingBottom: 12 }}>
-            <input type="checkbox" name="openEnded" defaultChecked={initial.openEnded} /> Open until filled (no
-            deadline)
+    <section className="form-section" id="f-sec-deadline">
+      <SectionTitle n={n}>Deadline</SectionTitle>
+      <p className="hint">The job comes off the website by itself after this day.</p>
+      <div className="deadline-card">
+        <div className={`date-tile${openEnded ? " is-open" : urgent ? " is-urgent" : ""}`} aria-hidden="true">
+          {openEnded ? (
+            <b>Open</b>
+          ) : day ? (
+            <>
+              <small>{dateOf(day).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}</small>
+              <b>{dateOf(day).getUTCDate()}</b>
+              <small>
+                {dateOf(day).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}
+              </small>
+            </>
+          ) : (
+            <small>No date yet</small>
+          )}
+        </div>
+        <div className="deadline-main">
+          <p className={urgent && !openEnded ? "left-line is-urgent" : "left-line"}>
+            {left === null ? "Set the closing day" : leftText(left)}
+            <small>
+              {openEnded && day
+                ? `Open until filled: it closes by itself on ${longDay(day)}`
+                : day
+                  ? `Closes on ${longDay(day)}`
+                  : "Pick the day from the advert"}
+            </small>
+          </p>
+          <div className="deadline-quick">
+            {[7, 14, 30].map((days) => (
+              <button
+                key={days}
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => push(days)}
+                disabled={openEnded}
+              >
+                +{days} days
+              </button>
+            ))}
+            <label className="sr-only" htmlFor="f-deadline">
+              Application deadline
+            </label>
+            <input
+              ref={input}
+              type="date"
+              id="f-deadline"
+              name="deadline"
+              defaultValue={initial.deadline ?? ""}
+              disabled={openEnded}
+            />
+          </div>
+          <label className="inline-check">
+            <input type="checkbox" name="openEnded" defaultChecked={initial.openEnded} /> Open until filled: no
+            deadline, it closes by itself 30 days after posting
           </label>
+          {error && (
+            <small className="field-error" role="alert">
+              {error}
+            </small>
+          )}
         </div>
       </div>
     </section>
+  );
+}
+
+const SECTION_IDS = ["f-sec-deadline", "f-sec-job", "f-sec-details", "f-apply"];
+
+// Edit job: the sections, each with whether it's done, to jump between them
+function SectionIndex({ job }: { job: JobInput }) {
+  const problems = job.title ? publishProblems(job).map((p) => p.path) : ["title"];
+  const missing = (...paths: string[]) => paths.some((path) => problems.some((p) => p.startsWith(path)));
+  const details = Boolean(job.summary || job.responsibilities.length || job.requirements.length);
+  const items = [
+    { id: SECTION_IDS[0], label: "Deadline", ok: !missing("deadline"), note: job.openEnded ? "Open" : "Set" },
+    { id: SECTION_IDS[1], label: "The job", ok: !missing("title", "company", "location"), note: "Done" },
+    { id: SECTION_IDS[2], label: "Details", ok: details, note: "Done", empty: "Nothing written yet" },
+    { id: SECTION_IDS[3], label: "How to apply", ok: !missing("apply"), note: "Done" },
+  ];
+  const [current, setCurrent] = useState(SECTION_IDS[0]);
+
+  // The section on screen is marked as you scroll
+  useEffect(() => {
+    const onScroll = () => {
+      let on = SECTION_IDS[0];
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top < 200) on = id;
+      }
+      setCurrent(on);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <nav className="panel section-index" aria-label="Sections">
+      {items.map((item) => (
+        <a key={item.id} href={`#${item.id}`} className={item.id === current ? "is-on" : undefined}>
+          <span className={item.ok ? "dot ok" : "dot"} aria-hidden="true" />
+          {item.label}
+          <span className={item.ok ? "state ok" : "state"}>{item.ok ? item.note : (item.empty ?? "Missing")}</span>
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -410,16 +623,19 @@ function Checklist({ job }: { job: JobInput }) {
 
 function DeleteJob({ jobId, title }: { jobId: string; title: string }) {
   const confirmDelete = () => {
-    if (window.confirm(`Delete "${title}"? This can't be undone.`)) {
+    if (window.confirm(`Delete "${title}" for good? This can't be undone.`)) {
       startTransition(() => deleteJobAction(jobId, "editor"));
     }
   };
   return (
-    <div className="publish-foot">
-      <button type="button" className="btn btn-danger" onClick={confirmDelete}>
+    <section className="form-section danger-zone">
+      <p>
+        Deleting removes the job and its page for good. To take it off the website for now, move it to drafts instead.
+      </p>
+      <button type="button" className="btn btn-danger btn-sm" onClick={confirmDelete}>
         <Icon name="trash" />
-        Delete job
+        Delete for good
       </button>
-    </div>
+    </section>
   );
 }
