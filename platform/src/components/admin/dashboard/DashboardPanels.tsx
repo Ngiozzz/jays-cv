@@ -120,7 +120,7 @@ export function JobsBoardCard({ jobs, waiting }: { jobs: Jobs; waiting: number }
     ["Closing in 7 days", jobs.closingSoon, "/admin/jobs?status=published"],
     ["Waiting in Bulk post", waiting, "/admin/inbox"],
     ["Drafts", jobs.drafts, "/admin/jobs?status=draft"],
-    ["Expired, hidden from the website", jobs.expired, "/admin/jobs?status=expired"],
+    ["Closed, in the Archive", jobs.expired, "/admin/jobs?status=expired"],
   ];
   return (
     <section className="panel">

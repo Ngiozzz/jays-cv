@@ -4,25 +4,40 @@ import { JobEditor } from "@/components/admin/jobs/JobEditor";
 import { aiPretendMode } from "@/modules/ai/claude";
 import { listCompanies } from "@/modules/jobs/companies.service";
 import { todayInNairobi } from "@/modules/jobs/jobs.rules";
-import { EMPTY_JOB } from "@/modules/jobs/jobs.schema";
+import { EMPTY_JOB, type JobInput } from "@/modules/jobs/jobs.schema";
+import { getJob, toJobInput } from "@/modules/jobs/jobs.service";
 import { requireMember } from "@/modules/team/current-member";
 import { can } from "@/modules/team/permissions";
 
 export const metadata: Metadata = { title: "Post a job" };
 
-export default async function NewJobPage() {
+export default async function NewJobPage({ searchParams }: PageProps<"/admin/jobs/new">) {
   const member = await requireMember();
   if (!can(member, "postJobs")) return <NotAllowed what="jobs" />;
-  const companies = await listCompanies(member);
+  const { copy } = await searchParams;
+  const [companies, original] = await Promise.all([
+    listCompanies(member),
+    typeof copy === "string" ? getJob(member, copy) : null,
+  ]);
+  // "Copy as a new job" from the Archive: everything but the deadline, which the new advert sets
+  const initial: JobInput = original ? { ...toJobInput(original), deadline: null, openEnded: false } : EMPTY_JOB;
   return (
-    <JobEditor
-      jobId={null}
-      initial={EMPTY_JOB}
-      status="new"
-      today={todayInNairobi()}
-      posterUrl={null}
-      aiPretend={aiPretendMode}
-      companies={companies.map(({ name, logoUrl }) => ({ name, logoUrl }))}
-    />
+    <>
+      {original && (
+        <p className="notice">
+          Copied from &quot;{original.title}&quot;. Check the details against the new advert, set its deadline, then
+          publish. The poster isn&apos;t copied.
+        </p>
+      )}
+      <JobEditor
+        jobId={null}
+        initial={initial}
+        status="new"
+        today={todayInNairobi()}
+        posterUrl={null}
+        aiPretend={aiPretendMode}
+        companies={companies.map(({ name, logoUrl }) => ({ name, logoUrl }))}
+      />
+    </>
   );
 }

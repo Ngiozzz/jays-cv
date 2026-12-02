@@ -13,6 +13,7 @@ import { standardDraftHours } from "@/modules/content/pricing";
 import { jobPostingSchema, jsonLd } from "@/modules/jobs/job-posting-schema";
 import { sharedTags } from "@/modules/jobs/job-tags";
 import { getJobBoard, getPublicJob, getPublishedJobSlugs, type PublicJob } from "@/modules/jobs/jobs.public";
+import { daysUntil, todayInNairobi } from "@/modules/jobs/jobs.rules";
 import { allTenantSlugs, getTenant } from "@/modules/tenants/tenants.service";
 import { siteContext } from "../../site-context";
 
@@ -35,8 +36,11 @@ export async function generateMetadata({ params }: PageProps<"/[tenant]/jobs/[sl
   const { tenant: tenantSlug, slug } = await params;
   const { job } = await getPublicJob((await getTenant(tenantSlug)).id, slug);
   if (!job) return { title: "Job not found" };
+  const closed = job.deadline !== null && daysUntil(job.deadline, todayInNairobi()) < 0;
   return {
     title: `${job.title} at ${job.company}`,
+    // A closed job's page stays for old links (it says the job has closed), but search engines drop it
+    ...(closed ? { robots: { index: false, follow: true } } : {}),
     description: job.summary || `${job.title} job at ${job.company}, ${job.location}. See how to apply.`,
     openGraph: { images: job.posterUrl ? [job.posterUrl] : undefined },
   };
@@ -53,6 +57,7 @@ export default async function JobPage({ params }: PageProps<"/[tenant]/jobs/[slu
   if (!job) notFound();
 
   const pageUrl = `${env.APP_URL}/jobs/${job.slug}`;
+  const closed = job.deadline !== null && daysUntil(job.deadline, today) < 0;
   const tailoring = prices.services.find((service) => service.needsJobAdvert);
   // Most shared tags first, then the same category, then the newest
   const closeness = (other: PublicJob) => sharedTags(job, other) * 2 + Number(other.category === job.category);
@@ -63,7 +68,13 @@ export default async function JobPage({ params }: PageProps<"/[tenant]/jobs/[slu
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(jobPostingSchema(job, pageUrl)) }} />
+      {/* Google's job listings: only while the job is open */}
+      {!closed && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(jobPostingSchema(job, pageUrl)) }}
+        />
+      )}
       <JobDetail
         job={job}
         today={today}

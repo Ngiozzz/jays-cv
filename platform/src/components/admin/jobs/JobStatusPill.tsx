@@ -3,7 +3,7 @@ import type { JobDisplayStatus } from "@/modules/jobs/jobs.rules";
 const LABEL: Record<JobDisplayStatus | "new", string> = {
   published: "Published",
   draft: "Draft",
-  expired: "Expired",
+  expired: "Closed",
   new: "New",
 };
 

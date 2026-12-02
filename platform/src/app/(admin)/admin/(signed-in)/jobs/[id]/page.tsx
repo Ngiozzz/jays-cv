@@ -19,7 +19,7 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
   const member = await requireMember();
   if (!can(member, "postJobs")) return <NotAllowed what="jobs" />;
 
-  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
+  const [{ id }, { saved, reopen }] = await Promise.all([params, searchParams]);
   const job = await getJob(member, id);
   if (!job) notFound();
 
@@ -43,6 +43,12 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
     <>
       {saved === "published" && <PublishedNotice channelPost={channelPost(input, links)} />}
       {saved === "draft" && <p className="notice">Saved as a draft. It isn&apos;t on the website yet.</p>}
+      {reopen && status === "expired" && (
+        <p className="notice">
+          This job has closed. Set a new deadline in step 4 (or tick &quot;Open until filled&quot;), then save to put
+          it back on the website.
+        </p>
+      )}
       {/* key: a fresh form after each save, so it shows exactly what was stored */}
       <JobEditor
         key={job.updatedAt.toISOString()}

@@ -21,11 +21,12 @@ import { can } from "@/modules/team/permissions";
 
 export const metadata: Metadata = { title: "Job Board" };
 
+// Live jobs first. A job moves to the Archive by itself the day after it closes, so the board
+// only shows what's on the website now (status keys stay as before, for old links).
 const TABS = [
-  { key: "all", label: "All" },
-  { key: "published", label: "Published" },
+  { key: "published", label: "Live" },
   { key: "draft", label: "Drafts" },
-  { key: "expired", label: "Expired" },
+  { key: "expired", label: "Archive" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -45,12 +46,15 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
   if (!can(member, "postJobs")) return <NotAllowed what="jobs" />;
 
   const params = await searchParams;
-  const tab: TabKey = isTab(params.status) ? params.status : "all";
+  const tab: TabKey = isTab(params.status) ? params.status : "published";
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const jobs = await listJobs(member);
   const counts = countByStatus(jobs);
-  const shown = jobs.filter((job) => (tab === "all" || job.shownAs === tab) && matches(job, query));
+  const shown = jobs.filter((job) => job.shownAs === tab && matches(job, query));
   const today = todayInNairobi();
+  const closedThisMonth = jobs.filter(
+    (job) => job.shownAs === "expired" && job.deadline?.slice(0, 7) === today.slice(0, 7),
+  ).length;
 
   return (
     <>
@@ -83,7 +87,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
               ))}
             </nav>
             <form className="table-search" role="search">
-              {tab !== "all" && <input type="hidden" name="status" value={tab} />}
+              {tab !== "published" && <input type="hidden" name="status" value={tab} />}
               <label className="sr-only" htmlFor="jobs-q">
                 Search jobs
               </label>
@@ -98,6 +102,22 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
             </form>
             <SortControl />
           </div>
+          {tab === "expired" && (
+            <p className="archive-note">
+              <Icon name="clock" />
+              <span>
+                Closed jobs move here by themselves the day after they close
+                {closedThisMonth > 0 && (
+                  <>
+                    {" "}
+                    · <b>{closedThisMonth}</b> closed this month
+                  </>
+                )}
+                . They&apos;re off the jobs list, and their page tells visitors the job has closed. Re-open one, or
+                copy it when the company advertises the same role again.
+              </span>
+            </p>
+          )}
           <div className="table-wrap-admin">
             <table className="admin-table">
               <thead>
@@ -132,7 +152,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                 ) : (
                   <tr>
                     <td colSpan={6} className="table-empty">
-                      {jobs.length ? "No jobs match." : "No jobs yet."} <Link href="/admin/jobs/new">Post a job</Link>
+                      {query ? "No jobs match." : EMPTY[tab]} <Link href="/admin/jobs/new">Post a job</Link>
                     </td>
                   </tr>
                 )}
@@ -186,7 +206,13 @@ function JobCells({ job, today }: { job: JobRow; today: string }) {
       </td>
       <td className="cell-muted">{job.shownAs === "draft" ? "Not yet" : postedLabel(job.postedDay, today)}</td>
       <td>
-        <JobRowActions jobId={job.id} title={job.title} shownAs={job.shownAs} canKeepOpen={canKeepOpen} />
+        <JobRowActions
+          jobId={job.id}
+          title={job.title}
+          shownAs={job.shownAs}
+          canKeepOpen={canKeepOpen}
+          openEnded={job.openEnded}
+        />
       </td>
     </>
   );
@@ -197,9 +223,15 @@ function matches(job: JobRow, query: string): boolean {
   return `${job.title} ${job.company} ${job.location} ${job.category}`.toLowerCase().includes(query.toLowerCase());
 }
 
+const EMPTY: Record<TabKey, string> = {
+  published: "No jobs on the website right now.",
+  draft: "No drafts.",
+  expired: "No closed jobs yet.",
+};
+
 function tabHref(tab: TabKey, query: string): string {
   const params = new URLSearchParams();
-  if (tab !== "all") params.set("status", tab);
+  if (tab !== "published") params.set("status", tab);
   if (query) params.set("q", query);
   const search = params.toString();
   return search ? `/admin/jobs?${search}` : "/admin/jobs";
