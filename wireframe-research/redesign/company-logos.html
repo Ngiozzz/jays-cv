@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company logos (redesign preview) | Jay CVS admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafaf9; --card: #ffffff; --side: #f4f3f1; --bg-alt: #f4f3f1;
+    --text: #1c1b19; --text-2: #57534e; --muted: #78716c;
+    --line: rgba(28, 27, 25, 0.08); --line-strong: rgba(28, 27, 25, 0.14);
+    --gold: #b8913f; --gold-text: #7a5e22; --gold-soft: rgba(184, 145, 63, 0.1); --gold-border: rgba(184, 145, 63, 0.35);
+    --bad: #b42318; --good: #15803d; --good-soft: rgba(21, 128, 61, 0.09);
+    --serif: "Playfair Display", Georgia, serif; --sans: "Inter", system-ui, sans-serif;
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 14px/1.5 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: inherit; text-decoration: none; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 20px 12px; background: var(--side); border-right: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+  .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--gold); font: 600 15px/1 var(--serif); }
+  .word { font: 600 18px/1 var(--serif); } .word span { color: var(--gold-text); }
+  .nav-label { margin: 20px 8px 8px; font-size: 12px; color: var(--muted); }
+  .nav a { display: flex; align-items: center; height: 36px; padding: 0 10px; margin-bottom: 2px; border-radius: 8px; color: var(--text-2); }
+  .nav a[aria-current] { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+  .side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: #2b2724; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .side-foot small { display: block; color: var(--muted); font-size: 12px; }
+  .main { padding: 24px 32px 80px; max-width: 1440px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease); }
+  .btn:hover { border-color: rgba(28, 27, 25, 0.3); }
+  .btn-sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 7px; }
+  .link-btn { border: 0; background: none; padding: 0; font-size: 13px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .link-btn:hover { color: var(--text); }
+  .card { background: var(--card); border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 27, 25, 0.04); }
+  .spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--gold-border); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Head: what the page is for, and how far along it is */
+  .crumbs { font-size: 12px; color: var(--muted); }
+  h1 { margin: 2px 0 0; font: 500 30px/1.2 var(--serif); letter-spacing: -0.01em; }
+  .lead { margin: 6px 0 0; max-width: 640px; color: var(--text-2); }
+  .progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: end; margin: 20px 0 24px; padding: 20px 24px; }
+  .progress-big { font: 500 22px/1.2 var(--serif); }
+  .progress-big b { font-weight: 500; }
+  .progress-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
+  .meter { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--bg-alt); overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--gold); border-radius: 4px; transition: width 0.6s var(--ease); }
+  .progress-next { font-size: 13px; color: var(--text-2); text-align: right; }
+  .progress-next b { font-weight: 500; color: var(--text); }
+
+  /* Tools */
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bg-alt); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 27, 25, 0.06); }
+  .seg small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 9px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); }
+  .search input { flex: 1; border: 0; outline: 0; background: none; color: var(--text); }
+  .sort { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--card); }
+  .tip { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .tip kbd { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 0 var(--line-strong); font: 500 11px/18px var(--sans); color: var(--text-2); text-align: center; }
+
+  /* The logos */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .co { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 16px; cursor: pointer; transition: box-shadow 0.15s var(--ease), background-color 0.15s var(--ease); }
+  .co:hover { box-shadow: 0 0 0 1px var(--line-strong), 0 4px 12px rgba(28, 27, 25, 0.06); }
+  .co.is-sel { box-shadow: 0 0 0 2px var(--gold), 0 4px 12px rgba(28, 27, 25, 0.06); }
+  .co.is-over { background: #fffdf8; box-shadow: 0 0 0 2px var(--gold); }
+  .tile { position: relative; display: grid; place-items: center; height: 96px; border-radius: 10px; overflow: hidden; }
+  .tile.none { border: 1.5px dashed var(--line-strong); background: var(--bg); }
+  .tile.none .ini { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; background: var(--bg-alt); font-weight: 600; font-size: 15px; color: var(--text-2); }
+  .tile.none .drop-hint { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 253, 248, 0.94); font-size: 13px; font-weight: 500; color: var(--gold-text); opacity: 0; transition: opacity 0.15s var(--ease); }
+  .co:hover .tile.none .drop-hint, .co.is-over .tile.none .drop-hint, .co.is-sel .tile.none .drop-hint { opacity: 1; }
+  .tile.has { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .tile.has img { max-width: 70%; max-height: 72px; object-fit: contain; animation: pop 0.4s var(--ease); }
+  @keyframes pop { from { opacity: 0; transform: scale(0.9); } }
+  .tile .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.85); }
+  .co-name { font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .co-meta { margin-top: 2px; font-size: 12px; color: var(--muted); }
+  .co-foot { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+  .co-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--good); }
+  .co-foot .link-btn { margin-left: auto; }
+  .co-err { font-size: 12px; color: var(--bad); }
+  .empty { padding: 48px 24px; text-align: center; color: var(--text-2); }
+  .empty b { display: block; font: 500 18px/1.3 var(--serif); color: var(--text); }
+  .note { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(28, 27, 25, 0.12); font-size: 13px; }
+  .note .link-btn { margin-left: 10px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M5 20h14"/></symbol>
+</svg>
+<div class="shell">
+  <aside class="side" aria-label="Admin menu">
+    <div class="brand"><span class="mark">J</span><span class="word">Jay<span>CVS</span></span></div>
+    <nav class="nav">
+      <a href="#">Dashboard</a>
+      <p class="nav-label">Orders</p>
+      <a href="#">Orders</a><a href="#">Team</a><a href="#">Finance</a><a href="#">AI</a>
+      <p class="nav-label">Jobs board</p>
+      <a href="job-board.html">Job board</a><a href="bulk-post.html">Bulk post</a><a href="post-job.html">Post a job</a><a href="#" aria-current="page">Company logos</a>
+      <p class="nav-label">Website</p>
+      <a href="#">Website content</a>
+    </nav>
+    <div class="side-foot"><span class="avatar">GN</span><span><b style="font-weight:500">Glenn Ngio</b><small>Owner</small></span></div>
+  </aside>
+
+  <main class="main">
+    <div class="crumbs">Dashboard / Job board / Company logos</div>
+    <h1>Company logos</h1>
+    <p class="lead">A logo shows on every job by that company, on the website and in the job list. Companies without one show their initials</p>
+
+    <section class="card progress" aria-label="How many jobs show a logo">
+      <div>
+        <div class="progress-big"><b class="num" id="p-jobs">5%</b> of jobs show a logo</div>
+        <div class="progress-sub num" id="p-cos">3 of 28 companies have one</div>
+      </div>
+      <div class="progress-next" id="p-next"></div>
+      <div class="meter"><span id="meter" style="width:5%"></span></div>
+    </section>
+
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Show">
+        <button type="button" data-view="need" aria-pressed="true">Need a logo <small id="c-need"></small></button>
+        <button type="button" data-view="have" aria-pressed="false">Have a logo <small id="c-have"></small></button>
+        <button type="button" data-view="all" aria-pressed="false">All <small id="c-all"></small></button>
+      </div>
+      <label class="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="Search companies" aria-label="Search companies"></label>
+      <select class="sort" id="sort" aria-label="Sort">
+        <option value="jobs">Most jobs first</option>
+        <option value="name">Name A–Z</option>
+      </select>
+    </div>
+    <p class="tip">Drop a logo onto a company, or click one and paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
+
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<div class="note" id="note" role="status" hidden></div>
+
+<script>
+  const svgLogo = (bg, fg, t) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' rx='18' fill='${bg}'/><text x='60' y='76' font-family='Georgia' font-size='48' font-weight='700' text-anchor='middle' fill='${fg}'>${t}</text></svg>`);
+  const cos = [
+    ["Hotel Boulevard Nairobi", 6], ["Nairobi Centre for International Arbitration", 6], ["Brites Management Services", 3],
+    ["APA Insurance", 2], ["ICEA LION Life Assurance", 2], ["Powervision Consultancy", 2], ["APA Insurance (The Apollo Group)", 1],
+    ["BIDCO Africa", 1], ["Biodeal Laboratories Ltd", 1], ["Eat N'Go", 1], ["Howard Humphreys", 1], ["ICEA LION General Insurance", 1],
+    ["Kenya National Highways Authority", 1], ["Kenya National Highways Authority (KeNHA)", 1], ["Kilimall", 1, svgLogo("#e32b2b", "#fff", "K")],
+    ["Kingdom Sacco Society Ltd", 1, svgLogo("#111", "#d33", "KS")], ["M.P. Shah Hospital", 1], ["Muthokinju Paints & Cement", 1],
+    ["OHR Solutions", 1], ["Oxygene", 1], ["Rosslyn Academy", 1], ["Teach For Kenya", 1], ["TGL Credit", 1, svgLogo("#0b4f8a", "#fff", "TGL")],
+    ["Safaricom", 1], ["Equity Bank", 1], ["Twiga Foods", 1], ["Sendy", 1], ["Copia Kenya", 1],
+  ].map(([name, jobs, logo], i) => ({ id: i, name, jobs, logo: logo || null, saved: false }));
+
+  let view = "need", sel = null, last = null;
+  const $ = (id) => document.getElementById(id);
+  const initials = (n) => n.replace(/\(.*?\)/g, "").split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  function counts() {
+    const live = cos.filter((c) => c.jobs > 0);
+    const jobs = live.reduce((s, c) => s + c.jobs, 0);
+    const covered = live.filter((c) => c.logo).reduce((s, c) => s + c.jobs, 0);
+    const pct = Math.round((covered / jobs) * 100);
+    $("p-jobs").textContent = pct + "%";
+    $("meter").style.width = pct + "%";
+    $("p-cos").textContent = `${cos.filter((c) => c.logo).length} of ${cos.length} companies have one`;
+    const next = live.filter((c) => !c.logo).sort((a, b) => b.jobs - a.jobs)[0];
+    $("p-next").innerHTML = next ? `Most jobs without a logo: <b>${esc(next.name)}</b>, ${next.jobs} job${next.jobs > 1 ? "s" : ""}` : "Every company with jobs has a logo";
+    $("c-need").textContent = cos.filter((c) => !c.logo).length;
+    $("c-have").textContent = cos.filter((c) => c.logo).length;
+    $("c-all").textContent = cos.length;
+  }
+
+  function draw() {
+    const q = $("q").value.trim().toLowerCase();
+    const list = cos
+      .filter((c) => (view === "all" ? true : view === "need" ? !c.logo : c.logo))
+      .filter((c) => !q || c.name.toLowerCase().includes(q))
+      .sort((a, b) => ($("sort").value === "name" ? a.name.localeCompare(b.name) : b.jobs - a.jobs || a.name.localeCompare(b.name)));
+    $("grid").innerHTML = list.length ? list.map((c) => `
+      <article class="card co${sel === c.id ? " is-sel" : ""}" data-id="${c.id}" tabindex="0" aria-label="${esc(c.name)}">
+        <div class="tile ${c.logo ? "has" : "none"}">
+          ${c.logo ? `<img src="${c.logo}" alt="${esc(c.name)} logo">` : `<span class="ini">${initials(c.name)}</span><span class="drop-hint">Drop the logo here</span>`}
+          ${c.busy ? `<span class="busy"><span class="spin"></span></span>` : ""}
+        </div>
+        <div>
+          <div class="co-name">${esc(c.name)}</div>
+          <div class="co-meta num">${c.jobs ? `${c.jobs} job${c.jobs > 1 ? "s" : ""}` : "No jobs now"}</div>
+        </div>
+        <div class="co-foot">
+          ${c.saved ? `<span class="co-saved"><svg class="i"><use href="#check"/></svg>On ${c.jobs ? `its ${c.jobs} job${c.jobs > 1 ? "s" : ""}` : "its jobs"} now</span>` : ""}
+          ${c.logo
+            ? `${c.saved ? "" : `<button class="btn btn-sm" data-act="add">Replace</button>`}<button class="link-btn" data-act="remove">Remove</button>`
+            : `<button class="btn btn-sm" data-act="add"><svg class="i"><use href="#up"/></svg>Add logo</button>`}
+        </div>
+      </article>`).join("")
+      : `<div class="card empty" style="grid-column:1/-1">${view === "need" && !q ? "<b>Every company has a logo</b>New companies show here when you post their jobs" : "<b>No companies match</b>Try another name"}</div>`;
+  }
+
+  function note(html) {
+    $("note").innerHTML = html;
+    $("note").hidden = false;
+    clearTimeout(note.t);
+    note.t = setTimeout(() => ($("note").hidden = true), 6000);
+  }
+
+  function take(c, file) {
+    if (!file || !file.type.startsWith("image/")) return note("Please choose an image: PNG, JPG or WebP");
+    c.busy = true; draw();
+    const reader = new FileReader();
+    reader.onload = () => setTimeout(() => {
+      c.busy = false; c.logo = reader.result; c.saved = true; counts(); draw();
+      note(`Saved the ${esc(c.name)} logo. It shows on ${c.jobs ? `its ${c.jobs} job${c.jobs > 1 ? "s" : ""}` : "its jobs"} on the website now`);
+    }, 900);
+    reader.readAsDataURL(file);
+  }
+
+  const cardOf = (el) => cos[el.closest(".co")?.dataset.id];
+  $("grid").addEventListener("click", (e) => {
+    const c = cardOf(e.target); if (!c) return;
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "add") { last = c; $("file").click(); return; }
+    if (act === "remove") {
+      const was = c.logo; c.logo = null; c.saved = false; counts(); draw();
+      note(`Removed the ${esc(c.name)} logo. Its jobs show initials <button class="link-btn" id="undo">Undo</button>`);
+      $("undo").onclick = () => { c.logo = was; counts(); draw(); $("note").hidden = true; };
+      return;
+    }
+    sel = sel === c.id ? null : c.id; draw();
+  });
+  $("file").onchange = (e) => { if (last) take(last, e.target.files[0]); e.target.value = ""; };
+  $("grid").addEventListener("dragover", (e) => { const el = e.target.closest(".co"); if (!el) return; e.preventDefault(); document.querySelectorAll(".co.is-over").forEach((x) => x !== el && x.classList.remove("is-over")); el.classList.add("is-over"); });
+  $("grid").addEventListener("dragleave", (e) => { const el = e.target.closest(".co"); if (el && !el.contains(e.relatedTarget)) el.classList.remove("is-over"); });
+  $("grid").addEventListener("drop", (e) => { const c = cardOf(e.target); if (!c) return; e.preventDefault(); take(c, e.dataTransfer.files[0]); });
+  document.addEventListener("paste", (e) => {
+    if (sel === null || e.target.closest("input")) return;
+    const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+    if (file) { e.preventDefault(); take(cos[sel], file); }
+  });
+  document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+    view = b.dataset.view;
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw();
+  });
+  $("q").oninput = draw; $("sort").onchange = draw;
+  counts(); draw();
+</script>
+</body>
+</html>
