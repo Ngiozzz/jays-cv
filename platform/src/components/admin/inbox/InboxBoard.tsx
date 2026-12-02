@@ -133,7 +133,7 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   const custom = sort.key === CUSTOM;
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [bulkReason, setBulkReason] = useState<string>("not-a-job");
+  const discardMenu = useRef<HTMLDetailsElement>(null);
   const [bulk, setBulk] = useState<{ done: number; total: number; verb: string } | null>(null);
   // Keys: the highlighted row, the card of every key, and the last discard (U brings it back)
   const [active, setActive] = useState(-1);
@@ -234,6 +234,9 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
   const position = { index: selected ? Math.max(0, steps.indexOf(selected)) : 0, total: steps.length };
   const pickable = list.filter((card) => card.state === "check");
   const pickedCards = cards.filter((card) => picked.has(card.id) && card.state === "check");
+  const riskyPicked = pickedCards.filter((card) =>
+    flagsOf(card).some((flag) => NEEDS_CONFIRMING.includes(flag.key)),
+  ).length;
   const allPicked = pickable.length > 0 && pickable.every((card) => picked.has(card.id));
   const togglePick = (id: string) =>
     setPicked((now) => {
@@ -371,7 +374,9 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
     refresh();
   };
 
-  const discardPicked = async () => {
+  // Choosing a reason in the Discard menu discards the ticked jobs with that reason
+  const discardPicked = async (bulkReason: string) => {
+    if (discardMenu.current) discardMenu.current.open = false;
     const chosen = pickedCards;
     if (!chosen.length) return;
     setBulk({ done: 0, total: chosen.length, verb: "Discarding" });
@@ -652,47 +657,71 @@ export function InboxBoard({ data, companies, siteUrl, aiPretend, sampleFiles, i
             <div className={pickedCards.length || bulk ? "inbox-bulk is-active" : "inbox-bulk"}>
               <label className="inbox-check-all">
                 <input type="checkbox" checked={allPicked} onChange={(event) => pickAll(event.target.checked)} />
-                {pickedCards.length ? `${pickedCards.length} selected` : `Select all ${pickable.length}`}
+                {pickedCards.length ? (
+                  <span className="num">
+                    <b>{pickedCards.length}</b> of {pickable.length} selected
+                  </span>
+                ) : (
+                  `Select all ${pickable.length}`
+                )}
               </label>
               {pickedCards.length > 0 && (
-                <div className="inbox-bulk-actions">
+                <>
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={publishPicked}
-                    disabled={Boolean(bulk) || busy}
+                    className="sel-clear"
+                    onClick={() => setPicked(new Set())}
+                    disabled={Boolean(bulk)}
                   >
-                    {bulk?.verb === "Publishing" ? (
-                      <span className="spin" aria-hidden="true" />
-                    ) : (
-                      <Icon name="upload" size={16} />
-                    )}
-                    Publish {pickedCards.length}
-                  </button>
-                  <select
-                    aria-label="Why discard"
-                    value={bulkReason}
-                    onChange={(event) => setBulkReason(event.target.value)}
-                  >
-                    {DISCARD_CHOICES.map((reason) => (
-                      <option key={reason} value={reason}>
-                        {DISCARD_LABEL[reason] ?? reason}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={discardPicked}
-                    disabled={Boolean(bulk) || busy}
-                  >
-                    <Icon name="trash" size={16} />
-                    Discard {pickedCards.length}
-                  </button>
-                  <button type="button" className="link-btn" onClick={() => setPicked(new Set())}>
                     Clear
                   </button>
-                </div>
+                  {riskyPicked > 0 && (
+                    <span className="sel-warn">
+                      <span className="dot" aria-hidden="true" />
+                      {riskyPicked} {riskyPicked === 1 ? "has a warning" : "have warnings"}
+                    </span>
+                  )}
+                  <div className="sel-acts">
+                    <details className="row-menu sel-discard" ref={discardMenu}>
+                      <summary className={bulk || busy ? "sel-btn is-off" : "sel-btn"}>
+                        {bulk?.verb === "Discarding" ? (
+                          <span className="spin" aria-hidden="true" />
+                        ) : (
+                          <Icon name="trash" size={16} />
+                        )}
+                        Discard {pickedCards.length}
+                        <Icon name="chevron-down" size={14} />
+                      </summary>
+                      <div className="row-menu-list" role="menu">
+                        <p className="sel-menu-head">Why discard them?</p>
+                        {DISCARD_CHOICES.map((reason) => (
+                          <button
+                            key={reason}
+                            type="button"
+                            role="menuitem"
+                            disabled={Boolean(bulk) || busy}
+                            onClick={() => void discardPicked(reason)}
+                          >
+                            {DISCARD_LABEL[reason] ?? reason}
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                    <button
+                      type="button"
+                      className="sel-btn sel-publish"
+                      onClick={publishPicked}
+                      disabled={Boolean(bulk) || busy}
+                    >
+                      {bulk?.verb === "Publishing" ? (
+                        <span className="spin" aria-hidden="true" />
+                      ) : (
+                        <Icon name="upload" size={16} />
+                      )}
+                      Publish {pickedCards.length}
+                    </button>
+                  </div>
+                </>
               )}
               {/* Inside the bar, so it stays in sight (and never under it) while the list scrolls */}
               {bulk && (

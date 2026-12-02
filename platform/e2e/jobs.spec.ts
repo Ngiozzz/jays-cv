@@ -35,22 +35,24 @@ test("post a job: missing details are flagged, then it publishes and can be mana
   await expect(page.locator(".wa-bubble")).toContainText(/SAVANNA FOODS|Savanna Foods/);
   await expect(page.locator(".wa-bubble")).toContainText("jobs@savanna.example");
 
-  // In the list, under Published
-  await page.goto("/admin/jobs?status=published");
+  // In the list, under Live
+  await page.goto("/admin/jobs");
   const row = page.getByRole("row", { name: new RegExp(title) });
   await expect(row).toBeVisible();
 
-  // Move to drafts, then delete
-  await row.getByTitle("Move to drafts").click();
-  // It leaves the Published tab once saved
+  // Take it off the website, then delete it, both from the row's ⋯ menu
+  await row.getByLabel(`More for ${title}`).click();
+  await page.getByRole("menuitem", { name: "Take off the website" }).click();
+  // It leaves the Live tab once saved
   await expect(row).toHaveCount(0);
   await page.goto("/admin/jobs?status=draft");
   await expect(page.getByRole("row", { name: new RegExp(title) })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("row", { name: new RegExp(title) })
-    .getByTitle("Delete")
+    .getByLabel(`More for ${title}`)
     .click();
+  await page.getByRole("menuitem", { name: "Delete for good" }).click();
   await expect(page.getByRole("row", { name: new RegExp(title) })).toHaveCount(0);
 });
 

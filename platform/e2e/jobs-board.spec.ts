@@ -52,9 +52,10 @@ test("a published job appears on the website, and leaves it when unpublished", a
   const jobUrl = page.url();
 
   // Unpublish in the admin: it leaves the board straight away
-  await page.goto("/admin/jobs?status=published");
+  await page.goto("/admin/jobs");
   const row = page.getByRole("row", { name: new RegExp(title) });
-  await row.getByTitle("Move to drafts").click();
+  await row.getByLabel(`More for ${title}`).click();
+  await page.getByRole("menuitem", { name: "Take off the website" }).click();
   await expect(row).toHaveCount(0);
   await page.goto("/jobs", { waitUntil: "networkidle" });
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
@@ -66,7 +67,8 @@ test("a published job appears on the website, and leaves it when unpublished", a
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .getByRole("row", { name: new RegExp(title) })
-    .getByTitle("Delete")
+    .getByLabel(`More for ${title}`)
     .click();
+  await page.getByRole("menuitem", { name: "Delete for good" }).click();
   await expect(page.getByRole("row", { name: new RegExp(title) })).toHaveCount(0);
 });

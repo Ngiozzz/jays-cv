@@ -9517,3 +9517,117 @@ a.iflag {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Bulk post: the bar for ticked jobs (2026-12-03) ---------- */
+.inbox-bulk {
+  min-height: 52px;
+  gap: 8px 12px;
+  padding: 8px 12px 8px 16px;
+}
+.inbox-bulk.is-active {
+  background: var(--text);
+  color: #fff;
+  border-bottom-color: transparent;
+  box-shadow: 0 8px 16px -12px rgba(0, 0, 0, 0.5);
+}
+.inbox-bulk.is-active .inbox-check-all {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.72);
+}
+.inbox-bulk.is-active .inbox-check-all b {
+  font-weight: 600;
+  color: #fff;
+}
+.inbox-bulk.is-active input[type="checkbox"] {
+  accent-color: var(--gold);
+}
+.sel-clear {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sel-clear:hover {
+  color: #fff;
+}
+.sel-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.sel-warn .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+.sel-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.sel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  cursor: pointer;
+  list-style: none;
+}
+.sel-btn::-webkit-details-marker {
+  display: none;
+}
+.sel-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.sel-btn.is-off,
+.sel-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.sel-publish {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--text);
+}
+.sel-publish:hover {
+  background: #d9b65e;
+}
+.sel-btn:focus-visible,
+.sel-clear:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.sel-discard .row-menu-list {
+  color: var(--text);
+}
+.sel-discard .row-menu-list button:disabled {
+  opacity: 0.5;
+}
+.sel-menu-head {
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.inbox-bulk.is-active .inbox-progress {
+  color: #fff;
+}
