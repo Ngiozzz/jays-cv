@@ -1,6 +1,7 @@
 "use client";
 
 import { AskForTokens } from "@/components/admin/AskForTokens";
+import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type DragEvent } from "react";
 import { addReadJobsAction } from "@/app/(admin)/admin/(signed-in)/inbox/actions";
@@ -249,7 +250,11 @@ export function PosterSection({ existingUrl, error, aiPretend, onRead, onClear }
                     </li>
                   ))}
                 </ul>
-                {sent === "done" ? (
+                {!BULK_INTAKE_ON ? (
+                  <p className="poster-jobs-done">
+                    Publish this one, then open Post a job again with the same poster and pick the next.
+                  </p>
+                ) : sent === "done" ? (
                   <p className="poster-jobs-done">
                     The other {others} {others > 1 ? "are" : "is"} waiting in <Link href="/admin/inbox">Bulk post</Link>
                     , already read. Publish this one here.

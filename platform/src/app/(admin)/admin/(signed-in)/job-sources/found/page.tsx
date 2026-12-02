@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { IntakePaused } from "@/components/admin/IntakePaused";
 import { NotAllowed } from "@/components/admin/NotAllowed";
+import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
 import { FoundJobsBoard } from "@/components/admin/jobs/FoundJobsBoard";
 import { env } from "@/lib/env";
 import { countUnchecked } from "@/modules/job-sources/find-check.service";
@@ -13,6 +15,7 @@ export const metadata: Metadata = { title: "Jobs found" };
 export default async function FoundJobsPage({ searchParams }: PageProps<"/admin/job-sources/found">) {
   const member = await requireMember();
   if (!can(member, "manageJobSources")) return <NotAllowed what="the jobs found by your sources" />;
+  if (!BULK_INTAKE_ON) return <IntakePaused what="Jobs found" />;
   const [jobs, unchecked, params] = await Promise.all([
     loadFoundJobs(member),
     countUnchecked(member.tenant.id),

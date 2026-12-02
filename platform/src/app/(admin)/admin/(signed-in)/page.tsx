@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
 import Link from "next/link";
 import {
   AiTokensCard,
@@ -105,7 +106,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {sources && <SourcesNotice sources={sources} manage={can(member, "manageJobSources")} />}
+      {BULK_INTAKE_ON && sources && <SourcesNotice sources={sources} manage={can(member, "manageJobSources")} />}
 
       {business && orders && (
         <MonthStats business={business} delivered={orders.deliveredThisMonth} inProgress={orders.inProgress} />

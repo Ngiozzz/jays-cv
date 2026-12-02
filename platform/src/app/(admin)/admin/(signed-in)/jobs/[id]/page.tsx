@@ -45,8 +45,8 @@ export default async function EditJobPage({ params, searchParams }: PageProps<"/
       {saved === "draft" && <p className="notice">Saved as a draft. It isn&apos;t on the website yet.</p>}
       {reopen && status === "expired" && (
         <p className="notice">
-          This job has closed. Set a new deadline in step 4 (or tick &quot;Open until filled&quot;), then save to put
-          it back on the website.
+          This job has closed. Set a new deadline in step 4 (or tick &quot;Open until filled&quot;), then save to put it
+          back on the website.
         </p>
       )}
       {/* key: a fresh form after each save, so it shows exactly what was stored */}

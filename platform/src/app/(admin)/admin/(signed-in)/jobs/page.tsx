@@ -16,6 +16,7 @@ import {
   todayInNairobi,
 } from "@/modules/jobs/jobs.rules";
 import { countByStatus, listJobs, type JobRow } from "@/modules/jobs/jobs.service";
+import { BULK_INTAKE_ON } from "@/modules/jobs/intake";
 import { requireMember } from "@/modules/team/current-member";
 import { can } from "@/modules/team/permissions";
 
@@ -64,11 +65,13 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
           <Icon name="plus" size={18} />
           Post a job
         </Link>
-        <Link className="btn btn-ghost" href="/admin/inbox">
-          <Icon name="inbox" size={18} />
-          Bulk post jobs
-        </Link>
-        {can(member, "manageJobSources") && (
+        {BULK_INTAKE_ON && (
+          <Link className="btn btn-ghost" href="/admin/inbox">
+            <Icon name="inbox" size={18} />
+            Bulk post jobs
+          </Link>
+        )}
+        {BULK_INTAKE_ON && can(member, "manageJobSources") && (
           <Link className="btn btn-ghost" href="/admin/job-sources">
             <Icon name="globe" size={18} />
             Job sources
@@ -113,8 +116,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                     · <b>{closedThisMonth}</b> closed this month
                   </>
                 )}
-                . They&apos;re off the jobs list, and their page tells visitors the job has closed. Re-open one, or
-                copy it when the company advertises the same role again.
+                . They&apos;re off the jobs list, and their page tells visitors the job has closed. Re-open one, or copy
+                it when the company advertises the same role again.
               </span>
             </p>
           )}

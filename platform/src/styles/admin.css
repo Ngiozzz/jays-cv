@@ -7391,3 +7391,25 @@ a.iflag {
 .inbox-panel .sheet-bar:focus {
   outline: none;
 }
+
+/* Bulk post / Job sources while switched off (IntakePaused) */
+.paused-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 620px;
+  padding: 28px;
+}
+.paused-panel > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--gold);
+}
+.paused-panel h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.paused-panel p {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
